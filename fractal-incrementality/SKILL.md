@@ -1,6 +1,6 @@
 ---
 name: fractal-incrementality
-description: "Reach a real answer fast by splitting every decision, large or small, into the smallest step that can confirm, shrink or kill the idea. Use for any uncertain work: research ideas, performance experiments, prototypes, debugging, cluster and environment setup."
+description: "Get an answer fast: test every idea, large or small, with the smallest step that can confirm, narrow or kill it. Use for any uncertain work: research ideas, performance experiments, prototypes, debugging, cluster and environment setup."
 ---
 
 # Fractal incrementality
@@ -18,7 +18,7 @@ At every decision point, take the smallest step that gives a real answer, then d
 
 - **Riskiest assumption first.** Check what the idea depends on most before building on it.
 - **Bound before you build.** Measure the best case (a stub that skips the work, the time of an ideal version, a simpler op of the same size) before writing the real thing. If the best case isn't worth it, stop.
-- **Real runs over models.** Simulators and estimates only choose what to measure.
+- **Real runs over models.** Use simulators and estimates only to choose what to measure.
 - **Reuse before you write.** Existing tools, tests, profilers and hooks come first.
 - **One change per step.** Compare every step with the same baseline.
 

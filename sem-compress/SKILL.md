@@ -1,6 +1,6 @@
 ---
 name: sem-compress
-description: "Cleanup-only pass that makes code smaller by removing repetition, dead code, duplicated control flow and needless layers, without changing behavior or packing text. Use when asked to sem-compress, de-bloat, shrink or simplify a file, module or repository while keeping every feature."
+description: "Cleanup-only pass that makes code smaller by removing repetition, dead code, duplicated control flow and needless layers, without changing behavior or minifying the source. Use when asked to sem-compress, de-bloat, shrink or simplify a file, module or repository while keeping every feature."
 ---
 
 # Semantic compression
@@ -52,7 +52,7 @@ Use the strongest check available, in this order:
 ## Report
 
 - Line (and byte) delta per file and in total, measured after formatting.
-- What survived and why each change is simpler: which layer, branch or duplicate it removed.
+- The changes you kept and why each is simpler: which layer, branch or duplicate it removed.
 - What was rejected because it only compressed the source text, not the expanded code.
 - The behavior check that ran and its result.
 - Scope decisions you made or that need the user (anything removed that could be a feature).

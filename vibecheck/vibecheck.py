@@ -9,16 +9,16 @@
                                    or as the agent's monitor, where each line it prints becomes a notification)
 
 What it finds:
-  STUCK  a process of the session that outlived its deadline, plus --grace (the timeout itself failed: `timeout`
+  STUCK  a process of the session that ran past its deadline plus --grace (the timeout itself failed: `timeout`
          without -k, a child that ignores TERM); or, with no deadline at all, one that ran past --limit. Its deadline is
          the N of the nearest `timeout N` process at or above it; a process with none above it (a tool call's shell) is
          waiting for the `timeout` processes below it, and has the longest of their deadlines. Only the topmost stuck
-         process of a tree is reported: for a tool call that is the agent's shell, whose command line says what it ran.
-  DOWN   a --url that did not answer in 5 seconds (and UP when it answers again).
+         process of a tree is reported. For a tool call, that is the agent's shell, whose command line says what it ran.
+  DOWN   a --url that gave an error or no answer in 5 seconds (and UP when it answers again).
   QUIET  a --quiet PATH=SECONDS file (a job's log) that has not grown for SECONDS (and LIVE when it grows again).
 
-The session: every process under the agent's own process, the nearest ancestor of this script whose program is the
-agent (--agent, a regex on the program's name: claude or codex), or under --root PID. Not the watcher itself and its
+The session: every process under the agent's process, or under --root PID. The agent's process is the nearest ancestor
+of this script whose program name matches --agent (a regex: claude or codex). Not the watcher itself and its
 ancestors, and not what --allow names (servers and helpers that are meant to live: MCP servers, language servers).
 """
 
@@ -132,7 +132,7 @@ def stuck(root: int, procs: Procs, me: int, opts) -> list:
                 if limit is not None
                 else f"with no deadline, past {opts.limit}s"
             )
-            over[pid] = f"STUCK pid {pid}, {secs}s {why}: {shown(args)}"
+            over[pid] = f"STUCK pid {pid}, running {secs}s, {why}: {shown(args)}"
     return [(pid, line) for pid, line in over.items() if procs[pid][0] not in over]
 
 
@@ -170,7 +170,7 @@ def check(opts, state: dict) -> list:
             continue
         state[url] = up
         lines.append(
-            f"UP {url} answers again" if up else f"DOWN {url} did not answer in 5s"
+            f"UP {url} answers again" if up else f"DOWN {url} gave an error or no answer in 5s"
         )
     for spec in opts.quiet:
         path, _, secs = spec.rpartition("=")

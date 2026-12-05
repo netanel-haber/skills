@@ -24,25 +24,25 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Edit `order-N.txt`. Put the files in this order: design documents, public API, implementation (high level first), tests, generated files.
    - Add section lines, for example `# 1. Public API`.
    - The reader must be able to understand each file without the full system.
-   - If the overview names the hunks to read first, put them first: an indented `hunks:` line after a path sets the order of the hunks in that file.
+   - After step 4, if the overview names the hunks to read first, put them first: an indented `hunks:` line after a path sets the order of the hunks in that file.
 
 3. **Write the notes.**
    - Run `python3 -I EZ brief --mode review` (or `--mode explain`). The output is the section "Brief for note writers" of this file, with the mode filled in.
    - Add the background that the writers need: what the system does, earlier review themes, the preferences of the user, the words that the user uses, and what the user already decided.
-   - A writer that does not have this background explains the code to itself, not to the reader. If you can, use writers that have the conversation.
+   - A writer that does not have this background explains the code to itself, not to the reader. If you can, use writers that can read this conversation.
    - Save the result as `DIR/BRIEF.md`.
    - Write `notes-N/agent/notes.json`. Every hunk must have a note.
    - If there are more than approximately 40 hunks, use parallel subagents. Give each subagent one PR or one group of files.
    - Give each subagent the brief, the full paths of its chunk files, the source tree and its output path. Subagents often cannot list folders.
-   - Give each subagent its own output file. A later file replaces the same fields of an earlier file, so a subagent that rewrites some notes writes only those entries.
-   - Tell the subagents to use only read tools.
+   - Give each subagent its own output file. A file that sorts later by path replaces the same fields of an earlier file, so a subagent that rewrites some notes writes only those entries.
+   - Tell the subagents to write only their output file.
 
 4. **Write the overviews.** Copy the `"overview"` text of each notes file into `overview-N.md`. For a stack, put a short primer at the top of the first overview.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
    - Run the `coding-comms` skill on each text.
    - Run the `sem-compress` skill on the notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
-   - Read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and if it needs attention, write the note again.
+   - Read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
 
 6. **Check and make the page.**
    - Run `python3 -I EZ check DIR/ez-review.json`. Fix all missing notes.
@@ -54,7 +54,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Make the page again, and show the new text to the user.
 
 8. **Update for new commits.**
-   - Make the diff again. Run `carry` to move the notes to the new diff, and set `"since"` in the config to the last reviewed commit.
+   - Make the diff again. Run `carry` to copy the notes to the new diff, and set `"since"` in the config to the last reviewed commit.
    - Keep the `prev` and `change` fields that `carry` writes. The page uses them to keep the viewed marks of hunks that only moved, and to show the changed hunks as not viewed.
    - Write new notes for the hunks that `carry` shows as "changed" or "new". The note of a changed hunk starts with one sentence, "**Changed since <commit>:**", that tells what changed and why. The rest of the note describes the code as it is now.
    - Read the notes of the "moved" and "unchanged" hunks too: a change in a different hunk can make them false. Correct them without a "Changed since" sentence.
@@ -62,7 +62,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
 
 9. **Record posted comments.**
    - When the user posts a draft, set `"posted_url"` on its `ask`. The draft then goes out of the To do list.
-   - `posted` gets the threads of the user into a JSON file. Set the file as `"posted"` in the config.
+   - Run `posted` to write the user's threads to a JSON file. Set the file as `"posted"` in the config.
    - In a notes file, the `"threads"` map can mark each thread as `addressed`, `answered` or `open`.
 
 ## Draft comments that the user posts
@@ -94,7 +94,7 @@ You write notes for a review page about __WHAT__. A person reads each note next 
 ### Mode: __MODE__
 
 - **review:** The reader reviews the PR of a different person.
-  - Each note tells what the hunk does, if it is correct, and what to examine.
+  - Each note tells what the hunk does, whether it is correct, and what to examine.
   - Draft comments ("ask") are in the voice of the reader. The reader can post them without changes, or give them to the agent that wrote the code.
 - **explain:** The reader is the author of the PR, or the reader does not know the code.
   - Each note follows the lines closely. Give line ranges, the real names, shapes and constants, and the data flow.
@@ -126,7 +126,7 @@ Rules:
 - Use one to three sentences for most hunks. Use eight sentences or fewer for a main hunk: a new file, a new function, a changed algorithm.
 - Do not use fixed headings, "none" entries, or a list of what you did not examine. If a point that you did not examine is important, write it under Check as one sentence.
 - In review mode, do not go through the lines one by one, and do not repeat the code: types, shapes, formulas, argument lists. Give a line number only if the reader must find one line.
-- If the diff does not show a name, tell what it is in a few words.
+- If you use a name that the diff does not show, tell what it is in a few words.
 - Describe the code as it is now. Do not tell the history of your work or of this page. One exception: if the task gives a commit that the reader already reviewed, the note of a hunk that changed since then starts with one sentence, "**Changed since <commit>:**", that tells what changed and why.
 - Use only the markup that the page renders. The list is at the top of `ez_review.py`. The page does not render tables: use a list.
 - Give the name of the thing. Do not use "it" or "this" if the reader cannot see what it is.
@@ -136,7 +136,7 @@ Rules:
 - **GPU kernels:** tell where the data is (global memory, shared memory, registers, tensor memory). Tell which grid, warps and threads do the work. Tell what they calculate, and where they write the result.
 - **References:** "#N" is hunk N of the same file. "other.py hunk #N" is hunk N of a different file.
 
-Before you write the output, read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and if it needs attention, write the note again.
+Before you write the output, read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
 
 ### Draft comments ("ask")
 
@@ -150,7 +150,7 @@ Most hunks do not have an ask. Write an ask only for a probable bug, a real ques
 - Do not ask for an assert or a check for a condition that is always true. Ask for a comment that tells why the code is correct.
 - You can ask for a check on public API input when bad input gives wrong results and no error.
 - An `assert` always runs. Do not write about `python -O`.
-- Do not ask for a test of a failure that you did not show can occur. If you can run the code, run it first. If a test would only check a library (for example, that a compiled op equals the eager op), do not ask for it.
+- Do not ask for a test of a failure unless you showed that it can occur. If you can run the code, run it first. If a test would only check a library (for example, that a compiled op equals the eager op), do not ask for it.
 
 ### Output
 

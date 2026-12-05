@@ -21,7 +21,7 @@ Commands:
     python3 -I ez_review.py render DIFF NOTES_DIR OUT.html --title "..."
         Make a page for one PR, without a config.
     python3 -I ez_review.py carry OLD_DIFF OLD_NOTES NEW_DIFF OUT_DIR
-        Move the notes to a new version of the same PR.
+        Copy the notes to a new version of the same PR.
 
 Notes files:
     A PR has a notes folder. The tool reads all *.json files in it, in sorted path order.
@@ -575,7 +575,7 @@ body.single .prhead{display:none}
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const STATUS = document.getElementById('status');
-// height of the sticky header above an element: its PR's header
+// height of the sticky headers above an element
 const HH = el => {  // PR header + file header
   const h = el && el.closest('.pr') && el.closest('.pr').querySelector('.prhead'), f = el && el.closest('.file') && el.closest('.file').querySelector('.fhead');
   return (h ? h.offsetHeight : 0) + (f ? f.offsetHeight : 0);
@@ -668,7 +668,7 @@ const xfer = (() => {
   return {
     copy() {
       const t = dump();
-      if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Review state copied. In the other browser: ⋯ → Paste review state.'), () => dialog(t, false));
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Review state copied. In the other browser, click Paste review state.'), () => dialog(t, false));
       else dialog(t, false);
     },
     paste() { dialog('', true); },
@@ -724,7 +724,7 @@ function pyTokens(line, st) {
   while (i < line.length && (m = re.exec(line))) {
     const [t, com, tq, str, dec, num, id] = m;
     if (com) out.push(['tk-c', t]);
-    else if (tq) {  // may carry a string prefix (r, b, f, u) opens the same docstring
+    else if (tq) {  // a triple quote, with or without a prefix (r, b, f, u), starts a string
       const q = tq.slice(-3), e = line.indexOf(q, re.lastIndex);
       if (e < 0) { out.push(['tk-s', line.slice(m.index)]); st.q = q; break; }
       out.push(['tk-s', line.slice(m.index, e + 3)]); re.lastIndex = e + 3;
@@ -848,7 +848,7 @@ function mountPR(D) {
   const KEY = 'review:' + D.title;
   let state = store.get(KEY, {});
   const save = () => store.set(KEY, state);
-  { // hunks the reviewer already read for their comments: check each once, never re-check after an uncheck
+  { // hunks the reviewer already read: check each once, never re-check after an uncheck
     const seeded = store.get(KEY + ':seeded', {});
     (D.seed_viewed || []).forEach(k => { if (!seeded[k]) { state[k] = 1; seeded[k] = 1; } });
     save(); store.set(KEY + ':seeded', seeded);
@@ -1064,7 +1064,7 @@ function mountPR(D) {
     if (rows.length) sec.querySelector('.prtodo').innerHTML = `<button class="todochip" title="show the To do list">${todoChip('should', rows.length + ' to do')}</button>`;
     if (!tabs.length) panel.remove();
     else {
-      panel.innerHTML = `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab" data-tab="${k}">${l}</button>`).join('')}<span class="tabhint loc">click the open tab to fold</span></div>`
+      panel.innerHTML = `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab" data-tab="${k}">${l}</button>`).join('')}<span class="tabhint loc">click the open tab to close it</span></div>`
         + tabs.map(([k, , h]) => `<div class="pane" data-pane="${k}" hidden>${h}</div>`).join('');
       const TABKEY = 'review:tab:' + P, keys = tabs.map(t => t[0]);
       setTab = (k, remember = true) => {
@@ -1162,7 +1162,7 @@ const prOf = el => PR[el.dataset.pr];
 function setHunkParam(el) {
   try { const u = new URL(location.href); u.searchParams.set('hunk', el.dataset.pr + ':' + el.dataset.g); u.hash = ''; history.replaceState(null, '', u); } catch (e) {}
 }
-// would this hunk show if its file were open? (its PR is open and its PR's filters keep it)
+// an unviewed hunk of an open PR that the PR's filters keep; its file may be folded
 const candidate = el => {
   const sec = el.closest('.pr');
   return !sec.classList.contains('collapsed') && !el.classList.contains('viewed')
@@ -1172,7 +1172,7 @@ const candidate = el => {
 };
 function go(dir) {
   if (SINGLE) { const t = dir > 0 ? SINGLE.next : SINGLE.prev; if (t) location.href = t + '.html'; return; }
-  let at = cur;  // without a focused hunk, start at the screen position (a folded hunk counts at its file header)
+  let at = cur;  // without a focused hunk, start at the screen position (a hidden hunk is at its file header)
   if (at < 0) {
     const anchor = el => el.offsetParent !== null ? el : el.closest('.file').querySelector('.fhead');
     const i = ALL.findIndex(el => { const a = anchor(el); return a.offsetParent !== null && a.getBoundingClientRect().top >= HH(el) - 1; });
@@ -1259,7 +1259,7 @@ if (SINGLE) {
     <a href="${esc(s.full)}?hunk=${P}:${s.g}">full page</a> <span style="color:var(--muted)">keys: j / k = next / previous hunk</span></div>`);
   ALL.forEach(el => el.classList.add('peek'));
 }
-// Tab / Shift+Tab from a viewed checkbox goes to the next / previous shown viewed checkbox;
+// Tab / Shift+Tab from a "Viewed" checkbox goes to the next / previous visible one;
 // checking one with Space moves on to the next, so Space, Space, ... walks the review
 function focusBox(from, dir) {
   const boxes = [...document.querySelectorAll('input.hchk, input.fchk')].filter(c => c.offsetParent !== null || c === from);
@@ -1325,7 +1325,7 @@ document.addEventListener('click', e => {
 
 
 # ---------------------------------------------------------------------------------------------
-# PR setup, checks, the note-writer brief and the Claude Code skill
+# PR setup, checks and the note-writer brief
 # ---------------------------------------------------------------------------------------------
 
 def _run(*cmd, cwd=None):
@@ -1362,10 +1362,10 @@ def cmd_init(args):
             prev_head = ref
         else:  # without a clone a stacked PR shows its whole diff against its base branch
             (out / cfg["diff"]).write_text(_run("gh", "pr", "diff", str(n), "-R", args.repo))
-            print(f"#{n}: full diff against {meta['baseRefName']} (pass --clone to split stacks)")
+            print(f"#{n}: full diff against {meta['baseRefName']} (pass --clone to show only this PR's own commits)")
         files = parse_diff((out / cfg["diff"]).read_text())
         order = out / cfg["order"]
-        if not order.exists():  # tests and generated files last; edit into a reading order
+        if not order.exists():  # tests last; edit the file into a reading order
             key = lambda f: (bool(re.search(r"(^|/)tests?/|test_", f["path"])), f["path"])
             order.write_text("".join(f["path"] + "\n" for f in sorted(files, key=key)))
         (out / cfg["notes_dir"]).mkdir(exist_ok=True)
@@ -1418,7 +1418,7 @@ def cmd_check(args):
 
 
 def cmd_posted(args):
-    """Write the review threads USER started on a PR, for the page's "Already posted" list."""
+    """Write the review threads USER started on a PR, for the page's "Posted" tab."""
     raw = _run("gh", "api", "--paginate", f"repos/{args.repo}/pulls/{args.pr}/comments")
     comments = json.loads(raw.replace("]\n[", ",").replace("][", ","))
     result = []
@@ -1446,10 +1446,10 @@ def cmd_brief(args):
 def main():
     ap = argparse.ArgumentParser(description="E-Z-Review: HTML review pages for GitHub PRs.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    i = sub.add_parser("init", help="fetch PRs and write diffs, chunks, order stubs and the config")
+    i = sub.add_parser("init", help="fetch PRs and write diffs, chunk files, order files and the config")
     i.add_argument("--repo", required=True, help="OWNER/NAME")
     i.add_argument("--prs", required=True, nargs="+", type=int, help="PR numbers; list a stack bottom-up")
-    i.add_argument("--clone", default="", help="local clone: splits stacks into own commits")
+    i.add_argument("--clone", default="", help="local clone; each stacked PR then shows only its own commits")
     i.add_argument("--dir", default=".", help="output folder")
     i.add_argument("--title", default="")
     i.add_argument("--mode", choices=["review", "explain"], default="review")
@@ -1463,7 +1463,7 @@ def main():
     p.add_argument("pr")
     p.add_argument("user")
     p.add_argument("out")
-    s = sub.add_parser("split", help="one chunk dump per file, for note writers")
+    s = sub.add_parser("split", help="one chunk file per changed file, for note writers")
     s.add_argument("diff")
     s.add_argument("out_dir")
     r = sub.add_parser("render", help="one PR, from a diff and a notes folder")
@@ -1483,7 +1483,7 @@ def main():
     m = sub.add_parser("render-multi", help="one page for several PRs, each collapsible")
     m.add_argument("config")
     m.add_argument("out")
-    c = sub.add_parser("carry", help="move notes from an old diff to a new diff of the same PR")
+    c = sub.add_parser("carry", help="copy notes from an old diff to a new diff of the same PR")
     c.add_argument("old_diff")
     c.add_argument("old_notes")
     c.add_argument("new_diff")
