@@ -12,29 +12,29 @@
                                        [--dir DIR] [--cut REGEX] [--setup CMD]
 
 Run both in the session's working directory, as `uv run --no-project --script teleport.py ...` (uv then
-installs rich for the progress bars, at its versions of the date above, and never touches the project
-there), or with python3. The working directory on HOST is DIR (--dir), or else the same path, under
-HOST's home; a path outside the home here that HOST lacks becomes HOST's ~/<its name>. send creates it if
-it is missing, and does nothing else with the project there. send:
+installs rich for the progress bars, no newer than the date above, and never touches the project),
+or with python3. The working directory on HOST is DIR (--dir), or else the same path, under
+HOST's home; a path outside this machine's home that HOST lacks becomes HOST's ~/<its last folder>. send
+creates it if it is missing, and does nothing else with the project there. send:
 - copies each FILE (a file or a folder of the session) to the same place on HOST: HOST's home, temp
   folder, uid and working directory take the place of this machine's, also where the working directory
   is written into a folder name (with / or each non-alphanumeric as -); a folder named after a parent
-  of the working directory gets the name of the same parent of HOST's. LOCAL=REMOTE names the place
-  instead. A file replaces HOST's copy, and a folder is merged; where both sides have a file, the newer
+  of the working directory gets the name of the same parent on HOST. LOCAL=REMOTE names the place
+  instead. A folder is merged file by file; where both sides have a file, the newer
   one wins, and the other goes to the stash, ~/.cache/teleport/<run> on HOST.
 - sends each transcript (a .jsonl file) up to its last complete line or, with --cut REGEX, up to its
   last line that matches REGEX: the end of the last finished turn, for a session that still runs.
 - leaves out what the resumed session rebuilds or fetches: environments, packages, dependencies,
   caches, build outputs, binary artifacts (wheels, objects, tensors, archives) and files over 10 MiB;
-  then any folder whose remaining files still pass 50 MiB. Transcripts always go.
+  then any folder whose remaining files still exceed 50 MiB. Neither limit counts transcripts.
 - writes the prompt to a file. It adds where the old working directory is, whether a running turn was
   cut, what was left out, and a last line: "You have been teleported using <this skill's link>. ...".
-- runs --setup on HOST first, if given (such as the agent's installer), and skips a program that
-  reports no version (a stub that only says it is not installed).
+- runs --setup on HOST first, if given (such as the agent's installer), and ignores a copy of the
+  program that reports no version (a stub that only says it is not installed).
 - opens a tmux window in the working directory, tries the resume line once with a made-up session id
   (a wrong flag fails, and no session starts), types the resume line into the window without running
   it, and prints how to attach. It also notes when HOST's program is older than the one here.
-- removes its runs on HOST that are older than 14 days.
+- removes its stashes on HOST that are older than 14 days.
 
 It knows nothing about agents: the teleport skill (SKILL.md, next to this file) tells it what to move.
 On HOST, it runs a copy of itself with python3 (3.7 or newer).
@@ -259,7 +259,7 @@ def open_window(sess, name, d):
 
 def remove_made_up(near):
     """Remove what a program made for the made-up id: entries named after it, next to the places where
-    the session's files went (in their folders and the three folders above, two levels deep)."""
+    the session's files went (in the three folders above each place, two levels deep)."""
     for folder in {a for p in near for a in list(Path(p).parents)[:3]}:
         for q in [*folder.glob("*"), *folder.glob("*/*")]:
             if FAKE_ID in q.name and q.exists():
@@ -304,7 +304,7 @@ def land(stash):
         + " builds; take from there what the work needs."
         + (
             "\n\nThe turn that was still running in the old session when you moved is not in this copy;"
-            + " what it did, it did in the old working directory."
+            + " whatever it did happened in the old working directory."
             if meta["cut"]
             else ""
         )
@@ -316,12 +316,12 @@ def land(stash):
     program = next(w for w in shlex.split(meta["run"]) if "=" not in w)
     found = (in_window(f"command -v {shlex.quote(program)}") or "").strip()
     if found.startswith("/") and not version_of(found)[1]:
-        found = ""  # a stub or a broken install, such as a site's "not installed" message
+        found = ""  # a stub that only says "not installed", or a broken install
     path = found or next((p["path"] for p in find_program(program) if p["version"]), "")
     host_version = version_of(path) if path else (None, ())
     if host_version[1] and meta["version"][1] and host_version[1] < tuple(meta["version"][1]):
         notes.append(
-            f"{program} on this host is older ({host_version[0]}) than on {local['host']} ({meta['version'][0]})"
+            f"{program} on the host is older ({host_version[0]}) than on {local['host']} ({meta['version'][0]})"
         )
     prefix = f'PATH={shlex.quote(os.path.dirname(path))}:"$PATH" ' if path and not found else ""
     line = f'{prefix}{meta["run"]} "$(cat {shlex.quote(str(prompt))})"'
@@ -567,8 +567,8 @@ def main():
     )
     s.add_argument("--prompt", required=True, help="the first message to the resumed session")
     s.add_argument("--dir", help="the working directory on HOST (else the same path, under its home)")
-    s.add_argument("--cut", metavar="REGEX", help="send each transcript up to its last line that matches: a turn's end")
-    s.add_argument("--setup", metavar="CMD", help="run on HOST (bash -lc, in the working directory) before the program is looked up: install it there")
+    s.add_argument("--cut", metavar="REGEX", help="send each transcript up to its last line that matches REGEX (a turn's end)")
+    s.add_argument("--setup", metavar="CMD", help="run on HOST (bash -lc, in the working directory) before the program is looked up, to install it there")
     a = ap.parse_args()
     (cmd_probe if a.cmd == "probe" else cmd_send)(a)
 
