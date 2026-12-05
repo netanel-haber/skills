@@ -1,6 +1,6 @@
 ---
 name: teleport
-description: "Move a coding-agent session (Claude Code, Codex or another; this one, or another one, even while it runs) to another machine over SSH, ready to continue in tmux there, or as a tar, with its transcript, history, memory and notes. Use when the user says \"teleport us to <host>\" or asks to continue a session on another machine."
+description: "Move a coding-agent session (Claude Code, Codex or another; this one or another, even while it runs) to another machine over SSH and resume it in tmux there, or pack it as a tar. Use when the user says \"teleport us to <host>\" or asks to continue a session on another machine."
 argument-hint: "<host> [<dir>] [<session: id, path or phrase>]"
 ---
 

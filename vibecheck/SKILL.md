@@ -1,6 +1,6 @@
 ---
 name: vibecheck
-description: "Keeps a coding agent (Claude Code, Codex or another) from hanging: every command it runs has a deadline, nothing waits for input or forever, and a watchdog reports any process of the session that outlives its deadline, a server that stops answering, and a log that stops growing. Use whenever the agent runs commands, when the user says \"vibecheck\", and when a session hung."
+description: "Keeps a coding agent (Claude Code, Codex or another) from hanging: every command and network wait has a deadline, nothing waits for input, and a watchdog reports stuck processes, servers that stop answering and logs that stop growing. Use whenever the agent runs commands, when the user says \"vibecheck\", and when a session hung."
 ---
 
 > **Usage:** tell Claude Code or Codex, at the start of a session or after a hang:

@@ -1,6 +1,6 @@
 ---
 name: visual-comms
-description: "Design, build and review visual output about technical work (pages, dashboards, tools, tables, charts, diagrams, images in PRs and docs), and look at every visible change before the user does, iterating with them in rounds on anything they judge by looking at it. The visual counterpart of coding-comms."
+description: "Design, build and review visual output about technical work (pages, dashboards, tools, tables, charts, diagrams, images in PRs and docs), and look at every visible change before the user does. Iterate with the user in rounds on anything they judge by eye."
 ---
 
 Follow the user's instructions first, then the host project's look and rules, then this skill. Do every step. For the words on the page, use coding-comms. Part 1, Comms, is what goes on the page. Part 2, Loop, is how you look at it and iterate with the user.
@@ -24,7 +24,7 @@ Follow the user's instructions first, then the host project's look and rules, th
 4. **Cut:**
    - decoration: gradients, glows, shadows, emoji, and icons that repeat their label (depth that shows a state, such as a pressed key, stays);
    - sentences where a labeled value would do, and text that repeats the data or a label;
-   - rows that do not earn their height, internal settings, sales words and placeholder text;
+   - rows that the reader does not need, internal settings, sales words and placeholder text;
    - digits that the measurement does not support, controls that do nothing, and colors without a meaning.
 5. **Build** with the host's stack, or with no host, one HTML file with inline CSS and JS. Put the data in one object, and make every view from it. Use inline SVG for small charts. Label mock data once, near the top. Build only what shows: a hidden view and a closed menu, dialog or tooltip have no elements. Prefetch the data of what the reader may open next, never its DOM.
 6. **Check in a browser, and look at every screenshot.**
@@ -43,18 +43,18 @@ Follow the user's instructions first, then the host project's look and rules, th
 - Use two font weights and at most four text sizes. Make hierarchy with size and weight, not with color.
 - Use a monospace font for code and identifiers, and tabular figures for numbers in a column.
 - Make each kind of control one component, and each kind of shape one corner radius, from the host's tokens. A shape inside another is concentric with it. A control that switches something serious, such as a command, is nearly square; a small tag is a pill.
-- Give a new part the polish of the parts around it, no more.
+- Match a new part's polish to the parts around it.
 - A selected or pressed item is solid, at least the size of the others, and stands out from its background at a glance. Keep its depth subtle.
 
 ## Stability
 
-- Nothing moves that does not have to. A change in one part moves nothing outside it, not even by a pixel. A control's room is that of its widest state. Items in one row start at one top.
+- Nothing moves that does not have to. A change in one part moves nothing outside it, not even by a pixel. A control keeps the size of its largest state. Items in a row align at the top.
 - Check this with the boxes' exact positions (`getBoundingClientRect`) before and after each change, not by eye: a rounded size can jitter by one pixel.
 
 ## Text that does not fit
 
-- Never cut a fact that the reader needs: wrap it whole.
-- Show a list of similar names grouped, their shared parts once (`run_{a,b}_v2`), with every name whole on hover. A line too long for its box fades out at its end.
+- Never truncate a fact that the reader needs; wrap it.
+- Group similar names and show their shared parts once (`run_{a,b}_v2`); show each full name on hover. A line too long for its box fades out at its end.
 - A field shows a value's readable form at rest, and its raw text while it is edited.
 
 ## Numbers and tables
@@ -76,20 +76,20 @@ Follow the user's instructions first, then the host project's look and rules, th
 
 - The copy button copies exactly the command on the screen, and confirms with a word. Draw labels with CSS, so that a selection copies only the command.
 - Put environment variables first, then one flag on each line. Pin the version: an image digest or a commit.
-- A command to copy has nothing of the machine that ran it, such as a path or a host. Show what was left out, marked, near the command; never drop it in silence.
+- A command to copy has no path, host or other detail of the machine that ran it. Mark what was left out next to the command.
 
 ## States
 
 - Give each record one state, with a word and a status color, its evidence and its date. Status colors mean status only.
 - Do not show a number, a chart or a panel that no data supports. Say what is absent and why.
-- A blocked choice shows the rule that blocks it and one way out. Never fall back to another choice in silence.
+- A blocked choice shows the rule that blocks it and one way out. Never fall back to another choice silently.
 
 ## Controls and links
 
 - Use native elements with a visible focus ring. Give each hover effect to keyboard focus too.
-- Link every external thing that has a page, such as the release, the commit or the source run, even a page that only an internal network opens.
-- Keep the selection in the URL, as names that say what they are (`view=latency`), not indices. One function reads and writes the address.
-- A link that does not make sense opens the closest view under a red banner that lists each bad part.
+- Link every external thing that has a page, such as the release, the commit or the source run, even a page on an internal network.
+- Keep the selection in the URL, as readable names (`view=latency`), not indices. One function reads and writes the address.
+- An invalid link opens the closest valid view, under a red banner that lists each bad part.
 
 ## PRs and docs
 
@@ -113,7 +113,7 @@ Follow the user's instructions first, then the host project's look and rules, th
    Crop and enlarge only to find what you saw at real size, never instead of it. What is clean when enlarged can be mush, stripes or moiré at its real size.
 3. **Critique the pixels, not numbers.** A count of frames that change, a pixel diff, a passing test or a matching hash says that something moves or loads, not that it looks right. For each screenshot, ask: does it read as what it is meant to be at this size? Is anything clipped, blurred, jagged, striped, faint, misaligned, overlapping or broken? Would the user stop at it?
 4. **Fix each problem you would not show,** then peek again at what the fix touches. A fix to one state can break another; look at the others too.
-5. **Tell the user** in one line what the peek found and what you fixed, or that it found nothing, with the size and the place you looked at. Never say that something looks right without a peek behind it.
+5. **Tell the user** in one line what the peek found and what you fixed, or that it found nothing, with the size and the place you looked at. Never say that something looks right unless you peeked at it.
 
 ## Iterate in rounds
 

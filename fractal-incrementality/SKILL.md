@@ -1,6 +1,6 @@
 ---
 name: fractal-incrementality
-description: "Reach a real answer fast by splitting every decision, large or small, into the smallest step that can confirm, shrink or kill the idea. Use for any uncertain work: research ideas, performance experiments, prototypes, debugging, cluster and environment setup."
+description: "Get an answer fast: test every idea, large or small, with the smallest step that can confirm, shrink or kill it. Use for any uncertain work: research ideas, performance experiments, prototypes, debugging, cluster and environment setup."
 ---
 
 # Fractal incrementality
