@@ -29,6 +29,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
 3. **Write the notes.**
    - Run `python3 -I EZ brief --mode review` (or `--mode explain`). The output is the section "Brief for note writers" of this file, with the mode filled in.
    - Add the background that the writers need: what the system does, earlier review themes, the preferences of the user, the words that the user uses, and what the user already decided.
+   - Add the word list (`coding-comms`): each word for a part of the system, with its one meaning. The notes and the overview use only these words, so write the list before the notes.
    - A writer that does not have this background explains the code to itself, not to the reader. If you can, use writers that can read this conversation.
    - Save the result as `DIR/BRIEF.md`.
    - Write `notes-N/agent/notes.json`. Every hunk must have a note.
@@ -37,14 +38,14 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Give each subagent its own output file. A file that sorts later by path replaces the same fields of an earlier file, so a subagent that rewrites some notes writes only those entries.
    - Tell the subagents to write only their output file.
 
-4. **Write the overviews.** Start from the `"overview"` text of each notes file, and write `overview-N.md` in this order. The reader must understand the PR without knowing the code it changes.
+4. **Write the overviews.** Start from the `"overview"` text of each notes file, and write `overview-N.md` with `coding-comms` (the reader's questions, the rule before the measured cases, numbers that follow from the inputs) and its figures with `visual-comms`, in this order. The reader must understand the PR without knowing the code it changes.
    1. What the PR changes and why, in general terms, in a few sentences. No measured number here.
    2. A word list, when the PR's subject uses words that the reader may not know: each word with its one meaning. Use only these words in the overview and in the notes.
    3. If the PR replaces a design, such as a data layout, a protocol or an algorithm: the old design and the new one, each as a figure, and what was wrong with the old one.
    4. If the PR changes performance or capacity: the rule first (what the gain depends on, and in which direction), then the measured cases as examples, each with its setup.
    5. One run from start to end, in numbered steps that name the hunks; then "Read in this order" with the 3 to 6 most important hunks.
    6. What was tested and what was not, then the open asks.
-   - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`).
+   - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`). Lists do not nest: a "- " line inside a numbered list ends it, and the next number starts again at 1.
    - For a stack, put a short primer at the top of the first overview.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
@@ -60,6 +61,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
 
 7. **Change the text when the user asks.**
    - When the user pastes a note or a draft and asks for a new version, write the new text in a later notes file, for example `notes-N/zz_manual/notes.json`. A later file replaces the same fields of an earlier file.
+   - When the user points out a problem, fix every instance of its kind in the overview and in all the notes (`coding-comms`, step 6), then run the cold read again.
    - Make the page again, and show the new text to the user.
 
 8. **Update for new commits.**
@@ -138,7 +140,8 @@ Rules:
 - In review mode, do not go through the lines one by one, and do not repeat the code: types, shapes, formulas, argument lists. Give a line number only if the reader must find one line.
 - If you use a name that the diff does not show, tell what it is in a few words.
 - Describe the code as it is now. Do not tell the history of your work or of this page. One exception: if the task gives a commit that the reader already reviewed, the note of a hunk that changed since then starts with one sentence, "**Changed since <commit>:**", that tells what changed and why.
-- Use only the markup that the page renders. The list is at the top of `ez_review.py`. The page does not render tables: use a list.
+- Use only the markup that the page renders. The list is at the top of `ez_review.py`. A note's column is narrow: use a list, not a table.
+- Use the words of the word list in this brief, each with its one meaning.
 - Give the name of the thing. Do not use "it" or "this" if the reader cannot see what it is.
 - Do not give compliments.
 - **File note:** two or three sentences: what the file is, what the PR changes in it, and which hunk to read first.

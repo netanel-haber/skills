@@ -38,7 +38,7 @@ Notes files:
     A hunk id is "<new path>#<index>". The index starts at 0 in each file.
     In a note, "#N" links to hunk N of the same file. "other.py hunk #N" links to hunk N of a
     different file. Notes can use Markdown: `code`, **bold**, *italic*, "- " lists, "1. " lists,
-    ``` code blocks and "---" lines.
+    ``` code blocks, "| a | b |" tables, ```html blocks (figures) and "---" lines. Lists do not nest.
 
 Config (ez-review.json). The init command writes it. Relative paths start at its folder.
     {"title": "...", "prs": [{"prefix": "101", "label": "#101 short name", "title": "...",
@@ -590,7 +590,7 @@ const store = {  // localStorage, tolerant of private mode
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// tiny markdown: paragraphs, `code`, **bold**, "- " lists, ``` fences
+// tiny markdown: paragraphs, `code`, **bold**, "- " lists, ``` fences, | tables |
 function md(s) {
   if (!s) return '';
   const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s.,;:)]|$)/g, '$1<i>$2</i>');

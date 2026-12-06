@@ -93,7 +93,7 @@ Follow the user's instructions first, then the host project's look and rules, th
 
 ## PRs and docs
 
-- Put the headline result in a heading, and before and after in a Markdown table with the setup under it.
+- Say first what the change does. Then give the result as before and after in a Markdown table, with the setup under it.
 - Use a screenshot only to prove what text cannot.
 - Link code at a pinned commit and line range.
 
@@ -114,7 +114,7 @@ If you cannot take screenshots (no browser, or no permission to install one), sa
 
    Look at real size first. Crop and enlarge only to examine what you saw there. What is clean when enlarged can be a blur, stripes or moiré at its real size.
 3. **Critique the pixels, not numbers.** A count of frames that change, a pixel diff, a passing test or a matching hash says that something moves or loads, not that it looks right. For each screenshot, ask: does it look like what it is meant to be at this size? Is anything clipped, blurred, jagged, striped, faint, misaligned, overlapping or broken? Would the user see a problem?
-4. **Fix each problem you would not show the user,** then peek again at what the fix touches. A fix to one state can break another; look at the others too.
+4. **Fix each problem you would not show the user,** and every other instance of the same kind, then peek again at what the fix touches. A fix to one state can break another; look at the others too.
 5. **Tell the user** in one line what the peek found and what you fixed, or that it found nothing, with the sizes and places you looked at. Never say that something looks right unless you peeked at it.
 
 ## Iterate in rounds
