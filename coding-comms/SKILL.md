@@ -19,6 +19,7 @@ Follow the user's instructions first, then the project's rules and recent style 
    - Start the body with what the change does, not with "This PR".
    - Define each name that the reader may not know, also a name that the change itself adds. Expand each abbreviation at its first use, and say in one sentence what each named part does. Define each thing by what it holds and by how it relates to the others: whose it is, and how many there are of it for each of another ("one request per block; several blocks per request").
    - For each "so" and "because", make sure that each premise is in the text before it. A premise that only you know is a gap.
+   - Explain a mechanism with one worked example before the general terms: follow one concrete thing (a request, a file, a packet) through it, with real numbers and the reason for each step. Use each verb in one direction: if a block holds states, do not also say that a request holds blocks.
    - Use one word for each thing, and give each word one meaning. If the code or the field uses several words for one thing, pick one, define it once, and use only it.
    - Give a result that depends on the setup as a rule first: what it depends on, and in which direction. Then give the measured cases as examples, each with its setup. Never open with one measured case.
    - Each number that the text derives must follow from the numbers it gives: state the inputs, the rounding and the padding. Label each estimate, and say what it assumes. Mark each fact that you inferred rather than read, and say from what.
