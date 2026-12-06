@@ -5,7 +5,7 @@ description: "Write and review text about code: PR and commit messages, reviews,
 
 Follow the user's instructions first, then the project's rules and recent style (such as title prefixes), then this skill. Do every step. If the user has published texts of the same kind, such as merged PR descriptions, read a few recent ones and match their shape.
 
-1. **Read the whole change**, then **list the facts** the reader needs and cannot see in it: what it does, why, costs, limits, what was and was not tested, and measured numbers with their setup. Put each change on its own line. Mark it **major** if a user would notice it or search for it: a new API, platform, format or type, changed behavior or results, a removed feature, or a measured speedup.
+1. **Read the whole change**, then **list the facts** the reader needs and cannot see in it: what it does, why, costs, limits, what was and was not tested, and measured numbers with their setup. Put each change on its own line. Mark it **major** if a user would notice it or search for it: a new API, platform, format or type, changed behavior or results, a removed feature, or a measured speedup. For a text longer than a PR body, such as a review overview, a design doc or a long answer, also write down the reader's questions in the order they will ask them, and answer them in that order. The first answer is what the change does and why, in general terms.
 2. **Draft** from the template below. Write very simply: common words, exact technical terms, short, complete sentences with one idea each, active voice. Use the passive when it puts the thing the reader asked about first: "Requests are split between the workers", not "Each worker handles 1/4 of the requests". Do not use the instantaneous present ("I check the logs now"); write "I'll check the logs". To shorten, cut facts, not verbs or articles.
 3. **Cut** each sentence that:
    - repeats the code, the diff or the docstrings: types, layouts, encodings, formulas, the contract, and the names of functions, classes and files, unless the change is to that API;
@@ -19,10 +19,11 @@ Follow the user's instructions first, then the project's rules and recent style 
    - Start the body with what the change does, not with "This PR".
    - Define each name that the reader may not know, also a name that the change itself adds.
    - Use one word for each thing, and give each word one meaning. If the code or the field uses several words for one thing, pick one, define it once, and use only it.
-   - Read the draft as someone who knows the project but did not see your work. They must be able to say what the change does and why. If they cannot, add the missing sentence in their words.
+   - Give a result that depends on the setup as a rule first: what it depends on, and in which direction. Then give the measured cases as examples, each with its setup. Never open with one measured case.
+   - **Cold read.** Give the draft alone to a fresh agent that did not see your work (a new subagent, not a fork) with this prompt: "You know the field, but you did not see this work. Read only this text. Return: 1. in your own words, what the change does, why, and when it matters; 2. each word, sentence, number or figure that you could not follow or had to guess, quoted, with what was missing; 3. each claim that contradicts another one or does not follow from the text before it." Fix each item of lists 2 and 3, and run it again until they are empty. If you cannot start a fresh agent, read the draft as that reader yourself, and tell the user that no cold read ran. Do this for each text of more than about 50 words.
    - Use only the markup that the destination renders. If you cannot test it, write plain text and tell the user.
    - In anything public, commits included, remove secrets, personal data, internal paths, hosts, ticket IDs and unreleased products. If unsure, treat it as public.
-5. **Show** the full draft before you publish, unless you were told to publish. If no one can reply, return the draft unpublished. After each revision, show the whole text again.
+5. **Show** the full draft before you publish, unless you were told to publish. Give the result of the cold read with it. If no one can reply, return the draft unpublished. After each revision, show the whole text again.
 
 ## Templates
 

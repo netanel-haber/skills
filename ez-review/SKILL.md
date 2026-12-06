@@ -37,18 +37,26 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Give each subagent its own output file. A file that sorts later by path replaces the same fields of an earlier file, so a subagent that rewrites some notes writes only those entries.
    - Tell the subagents to write only their output file.
 
-4. **Write the overviews.** Copy the `"overview"` text of each notes file into `overview-N.md`. For a stack, put a short primer at the top of the first overview.
-   - If the PR replaces a design that the reader may not know, such as a data layout, a protocol or an algorithm, start the overview with a primer: the parts, the old and the new design as plain-text diagrams, and why the code must change. The reader must understand the PR without knowing either design.
+4. **Write the overviews.** Start from the `"overview"` text of each notes file, and write `overview-N.md` in this order. The reader must understand the PR without knowing the code it changes.
+   1. What the PR changes and why, in general terms, in a few sentences. No measured number here.
+   2. A word list, when the PR's subject uses words that the reader may not know: each word with its one meaning. Use only these words in the overview and in the notes.
+   3. If the PR replaces a design, such as a data layout, a protocol or an algorithm: the old design and the new one, each as a figure, and what was wrong with the old one.
+   4. If the PR changes performance or capacity: the rule first (what the gain depends on, and in which direction), then the measured cases as examples, each with its setup.
+   5. One run from start to end, in numbered steps that name the hunks; then "Read in this order" with the 3 to 6 most important hunks.
+   6. What was tested and what was not, then the open asks.
+   - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`).
+   - For a stack, put a short primer at the top of the first overview.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
    - Run the `coding-comms` skill on each text.
    - Run the `sem-compress` skill on the notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
    - Read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
+   - Run the cold read of `coding-comms` on the overview and on the three longest notes. Fix and repeat until the cold reader lists nothing.
 
 6. **Check and make the page.**
    - Run `python3 -I EZ check DIR/ez-review.json`. Fix all missing notes.
    - Run `python3 -I EZ render-multi DIR/ez-review.json DIR/review.html`.
-   - Make a headless browser screenshot of the top of the page and of one hunk page (`pages-N/<n>.html`). Look at both.
+   - Make a headless browser screenshot of the top of the page and of one hunk page (`pages-N/<n>.html`). Look at both. If you cannot, follow `visual-comms`: tell the user first, and ask for a way to look.
 
 7. **Change the text when the user asks.**
    - When the user pastes a note or a draft and asks for a new version, write the new text in a later notes file, for example `notes-N/zz_manual/notes.json`. A later file replaces the same fields of an earlier file.
@@ -84,6 +92,7 @@ When you report the state of a review, or the result of a check, use these secti
 - **Issues not worth pursuing:** each problem that needs no action, with the reason after "Why not:".
 - **Changes made:** what you changed in the notes, the overview or the page.
 - **Evidence:** the checks that you ran, with the result, and the paths of the scripts.
+- **Gates:** the result of the cold read and of the screenshots, or why one did not run.
 
 ## Brief for note writers
 
@@ -162,7 +171,7 @@ Write one JSON file. Your task message gives the path.
  "hunks": {"<path>#<i>": {"severity": "important|question|nit|pre-existing|info", "trivial": false,
            "summary": "one line, 14 words or fewer, as the reader would say it", "note": "...",
            "ask": {"priority": "should|question|nit", "title": "...", "text": "...", "line": 123}}},
- "overview": "150 to 350 words of Markdown, with no tables: what the PR does; numbered steps of one call from start to end; 'Read in this order' with the 3 to 6 most important hunks; what was tested and what was not; the open asks"}
+ "overview": "150 to 350 words of Markdown: what the PR changes and why, in general terms; numbered steps of one run from start to end; 'Read in this order' with the 3 to 6 most important hunks; what was tested and what was not; the open asks"}
 ```
 
 - Each hunk id in your chunk files must have an entry. Copy the ids exactly.

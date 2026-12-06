@@ -519,7 +519,7 @@ a.hlink{color:var(--info);text-decoration:none;font-weight:600}
 .asks ol{margin:0 0 4px;padding-left:22px} .asks li{margin:2px 0} .tlinks{margin-top:6px;font-size:12px;color:var(--muted)} .tlinks summary{font-size:12px} .tlinks div{padding:4px 0 0 14px}
 .asks a{color:var(--info);text-decoration:none} .asks .loc{color:var(--muted);font-size:12px}
 .asks summary{cursor:pointer;font-size:13px} .todotext{margin:2px 0 8px;font-size:13px}
-.todotext p{margin:3px 0} .prasks{margin:0 0 7px} .prasks h2{font-size:13px;margin:3px 0 4px} .praskitem{scroll-margin-top:calc(var(--hh,0px) + 10px);margin-bottom:6px} pre.mdcode{white-space:pre;overflow-x:auto;background:var(--panel);padding:2px 6px;border-radius:3px;margin:2px 0;font-size:11.5px} a.gh{color:var(--info);font-weight:600;text-decoration:none;font-size:12px;white-space:nowrap}
+.todotext p{margin:3px 0} .prasks{margin:0 0 7px} .prasks h2{font-size:13px;margin:3px 0 4px} .praskitem{scroll-margin-top:calc(var(--hh,0px) + 10px);margin-bottom:6px} table.mdtable{border-collapse:collapse;margin:6px 0;font-variant-numeric:tabular-nums} .mdtable th,.mdtable td{border:1px solid var(--line);padding:2px 8px;text-align:left} .mdtable th{background:var(--panel);font-weight:600} .mdtable .num{text-align:right} pre.mdcode{white-space:pre;overflow-x:auto;background:var(--panel);padding:2px 6px;border-radius:3px;margin:2px 0;font-size:11.5px} a.gh{color:var(--info);font-weight:600;text-decoration:none;font-size:12px;white-space:nowrap}
 .posted{margin:0 0 3px;font-size:12px;color:var(--muted)} .posted a{color:var(--info)}
 body.nonav .layout{grid-template-columns:minmax(0,1fr)} body.nonav nav{display:none}
 @media (max-width:900px){.layout{grid-template-columns:1fr}nav{display:none}.hunk{grid-template-columns:1fr}
@@ -594,15 +594,25 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 function md(s) {
   if (!s) return '';
   const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s.,;:)]|$)/g, '$1<i>$2</i>');
-  let out = '', para = [], items = [], code = null, ol = false;
+  let out = '', para = [], items = [], code = null, ol = false, rows = [];
+  // a "| a | b |" table: the first row is the header, a "|---|" row is skipped, a number cell aligns right
+  const isNumber = c => /^\**[−+-]?[\d.,]+(×|%|x)?(\s|\*|$)/.test(c);
+  const cell = (tag, c) => `<${tag}${isNumber(c) ? ' class="num"' : ''}>${inline(c)}</${tag}>`;
+  const flushT = () => {
+    if (rows.length) out += '<table class="mdtable">' + rows.filter(r => !r.every(c => /^:?-+:?$/.test(c))).map((r, i) =>
+      '<tr>' + r.map(c => cell(i ? 'td' : 'th', c)).join('') + '</tr>').join('') + '</table>';
+    rows = [];
+  };
   const flushP = () => { if (para.length) out += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; };
   const flushL = () => { const t = ol ? 'ol' : 'ul'; if (items.length) out += `<${t}>` + items.map(i => '<li>' + inline(i) + '</li>').join('') + `</${t}>`; items = []; };
   for (const l of s.split('\n')) {
-    if (/^\s*```/.test(l)) {  // fenced code keeps its indentation
-      if (code) { out += '<pre class="mdcode">' + esc(code.join('\n')) + '</pre>'; code = null; }
-      else { flushP(); flushL(); code = []; }
+    if (rows.length && !code && !/^\s*\|/.test(l)) flushT();  // any other line ends a table
+    if (/^\s*```/.test(l)) {  // fenced code keeps its indentation; ```html is the author's own HTML (a figure)
+      if (code) { out += code.html ? code.join('\n') : '<pre class="mdcode">' + esc(code.join('\n')) + '</pre>'; code = null; }
+      else { flushP(); flushL(); flushT(); code = []; code.html = /^\s*```html\s*$/.test(l); }
     }
     else if (code) code.push(l);
+    else if (/^\s*\|/.test(l)) { flushP(); flushL(); rows.push(l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())); }
     else if (/^\s*[-*] /.test(l)) { flushP(); if (ol) flushL(); ol = false; items.push(l.replace(/^\s*[-*] /, '')); }
     else if (/^\s*\d+[.)] /.test(l)) { flushP(); if (!ol) flushL(); ol = true; items.push(l.replace(/^\s*\d+[.)] /, '')); }
     else if (/^\s*-{3,}\s*$/.test(l)) { flushP(); flushL(); out += '<hr>'; }
@@ -610,7 +620,7 @@ function md(s) {
     else if (items.length && /^\s{2,}/.test(l)) { items[items.length - 1] += ' ' + l.trim(); }
     else { flushL(); para.push(l); }
   }
-  flushP(); flushL();
+  flushP(); flushL(); flushT();
   return out;
 }
 const SEV_ORDER = ['important', 'question', 'pre-existing', 'nit', 'info'];

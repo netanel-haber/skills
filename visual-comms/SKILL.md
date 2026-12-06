@@ -14,7 +14,7 @@ Follow the user's instructions first, then the host project's look and rules, th
 2. **Choose one form for each fact,** and show each fact once.
    - One result: the number, its unit and its state, with its conditions next to it.
    - A few values to compare: a table. A trend or a tradeoff: a chart.
-   - A flow or a layout: a plain-text diagram or a simple SVG. Draw a layout to scale when its sizes are the point.
+   - A flow or a layout: boxes in HTML or SVG where the destination shows them, to scale when the sizes are the point. Use a plain-text diagram only where nothing else renders.
    - A command or a config: a code block with a copy button.
    - Full commands, logs, methods and raw data: a collapsed `<details>`.
 3. **Lay out the page.**
@@ -102,6 +102,8 @@ Follow the user's instructions first, then the host project's look and rules, th
 **Read the medium** before the first change. Find what limits the work and the reader: the screen sizes and themes it is used at, the host's CSS tokens and components, the pixel grid of an icon, the character cell of text art (often twice as tall as wide), the palette, the export format. Work that ignores them looks wrong, and the user often can't say why.
 
 ## Peek at every visible change
+
+If you cannot take screenshots (no browser, or no permission to install one), say so at the top of your message, before you show the work. Ask the user for a way to look: permission to install a headless browser, or their screenshot. Visual work that no one looked at is not done.
 
 1. **Start the peek as soon as you make the change,** in the background (a background shell job, or a subagent for anything that takes more than a few screenshots), and keep working with the user while it runs. Never wait for the user to look first.
 2. **Take the screenshots that show what the user will see,** with a headless browser and a time limit (`timeout 40 chrome --headless --screenshot=... --window-size=W,H URL`):
