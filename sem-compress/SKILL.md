@@ -32,6 +32,10 @@ Test code must stay the most plainly readable code: a reader follows each test t
 
 Never make the code even slightly worse to save lines. Stop when the next change would only hide structure.
 
+## Text
+
+The same applies to a long text, such as a review overview or a design doc: each fact once, and one explanation of each idea, the most concrete one (a table picture over three phrasings of an order). Merge separate definitions into one paragraph where they build on each other, and cut setup notes that a table or a figure already carries. Keep every number, reason and answer that the reader needed; check with the cold read of `coding-comms`.
+
 ## Workflow
 
 1. Read the project's own guidance (README, AGENTS.md, CONTRIBUTING, style config) and the target in full before editing. Follow project rules where they are stricter than this skill.
