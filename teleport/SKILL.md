@@ -1,13 +1,13 @@
 ---
 name: teleport
-description: "Move a coding-agent session (Claude Code, Codex or another agent; this session or a different one, even while it runs) to another machine over SSH and resume it in tmux there, or pack it as a tar. Use when the user says \"teleport us to <host>\" or asks to continue a session on another machine."
+description: "Move a coding-agent session (Claude Code, Codex or another agent; this session or a different one, even while it runs) to another machine over SSH and resume it in tmux there, to another directory on this machine, or pack it as a tar. Use when the user says \"teleport us to <host>\" or asks to continue a session on another machine or in another directory."
 argument-hint: "<host> [<dir>] [<session: id, path or phrase>]"
 ---
 
 > **Usage:** tell Claude Code or Codex, on any machine:
 > `Read netanel.dev/teleport and teleport us to <host>`
 
-The user names the host, and maybe a directory or a session. Decide the rest, and ask only where a step says so. Do every step.
+The user names the host, and maybe a directory or a session. Decide the rest, and ask only where a step says so. Do every step. To move the session to another directory on this machine, the host is `localhost` and the directory is required: `teleport.py` then runs without ssh and opens no tmux window.
 
 Move only what the session needs to resume: its transcript, history, memory and notes. Do nothing with the project: no building, cloning, installing or copying it. The resumed session sets up what it needs.
 
@@ -20,7 +20,7 @@ Agents change where they keep sessions and which flags they take, so find each f
    - Its working directory, model, effort and permission mode: the latest records of its transcript.
    - What it had running (jobs, subagents, background tasks, workflows, schedules): what its transcript shows. Do not investigate further.
    - When you move another session, never message it and never wait for it. Always pass `send` `--cut <regex>`, where the regex matches the record that ends a turn (learn it from the earlier turns in its transcript). The session then moves as of its last finished turn, whether or not it still runs. When this session moves itself, do not cut.
-2. **Probe the host,** in the session's working directory: `teleport.py probe HOST <agent's program> [DIR]`. DIR is the directory that the user named. By default it is the working directory's path under the host's home. A path outside this machine's home that the host lacks becomes `~/<its last folder>` on the host. `send` creates it if it is missing. If the session already runs on the host, or `python3` or `tmux` is missing there, tell the user.
+2. **Probe the host,** in the session's working directory: `teleport.py probe HOST <agent's program> [DIR]`. DIR is the directory that the user named. By default it is the working directory's path under the host's home. A path outside this machine's home that the host lacks becomes `~/<its last folder>` on the host. `send` creates it if it is missing. If the session already runs on the host in that directory, or `python3` or `tmux` is missing there, tell the user (`localhost` needs no `tmux`).
    - If the agent's program is missing on the host, or reports no version (a stub that says it is not installed), install it in step 5 with `--setup`. If the host says that installs need approval, tell the user and do what they decide.
 3. **Write the resume command** from the host's help (in the probe's output, and in the help of the program's resume subcommand): resume the id, with the same model, effort and permission mode, where the host has flags for them.
 4. **Write the prompt.** Tell the session:
@@ -30,8 +30,8 @@ Agents change where they keep sessions and which flags they take, so find each f
 
    The script adds the rest: where the old working directory is, whether a running turn was cut, what it did not send, and a last line that tells the session to set up the project and what was not sent, stop or pick up the jobs left running (not duplicate or ignore them), and continue.
 5. **Send,** in the session's working directory: `teleport.py send HOST <its files and folders> --run "<resume command>" --prompt "<prompt>" [--dir DIR] [--cut <regex>] [--setup "<install command>"]`. `--setup` runs on the host before the program is looked up; make it do nothing where the program already works. The `note` lines of `send` show where each file or folder landed. If one did not land where the host's agent keeps such files, send it again as `LOCAL=REMOTE`.
-6. **Check** the `check` lines of `send`: the output of the resume line, tried on the host with a made-up id. An option error (unknown, unexpected or conflicting) means a wrong flag: fix `--run`, and send again. An error about the id or the terminal means that the line is good.
-7. **Reply** with the last line of `send` (the command that attaches to the window, where the resume line is already typed in: the user runs it in their own terminal, not in the agent's shell, and presses Enter), any `note` that the user must act on (such as an older version on the host), and which copy is now stale. If you moved this session, make no more tool calls, even if the task is not done. If you moved another one, tell the user to exit it.
+6. **Check** the `check` lines of `send`: the output of the resume line, tried on the host with a made-up id. An option error (unknown, unexpected or conflicting) means a wrong flag: fix `--run`, and send again. An error about the id or the terminal means that the line is good. On `localhost` without `tmux`, the line is not tried.
+7. **Reply** with the last line of `send` (the command that attaches to the window, where the resume line is already typed in, or on `localhost` the command that runs the resume line: the user runs it in their own terminal, not in the agent's shell, and presses Enter), any `note` that the user must act on (such as an older version on the host), and which copy is now stale. If you moved this session, make no more tool calls, even if the task is not done. If you moved another one, tell the user to exit it.
 
 ## As a tar
 

@@ -11,6 +11,10 @@
     teleport.py send HOST FILE... --run CMD --prompt TEXT    move the session; print how to resume it
                                        [--dir DIR] [--cut REGEX] [--setup CMD]
 
+HOST localhost is this machine: both run without ssh, and send needs --dir, a directory other than this one.
+There, send opens no tmux window: it prints a short command that resumes the session, and tries the
+resume line only if tmux is installed.
+
 Run both in the session's working directory, as `uv run --no-project --script teleport.py ...` (uv then
 installs rich for the progress bars, no newer than the date above, and never touches the project),
 or with python3. The working directory on HOST is DIR (--dir), or else the same path, under
@@ -60,6 +64,7 @@ import time
 from pathlib import Path
 
 SKILL = "netanel.dev/teleport"
+LOCAL = "localhost"  # this machine: no ssh, so no ssh server is needed
 MARK = "@@TELEPORT@@"  # starts the line of JSON that the host sends back
 FAKE_ID = "00000000-0000-0000-0000-000000000000"
 ID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[0-9a-f]{12,}\b")  # a session id in --run
@@ -269,6 +274,8 @@ def remove_made_up(near):
 def try_line(line, sid, prompt, d, near):
     """The resume line, run once in a throwaway window with a made-up id: a wrong flag fails, and no
     session starts."""
+    if not find_tmux():
+        return ["(not tried: no tmux here)"]
     trial = line.replace(sid, FAKE_ID).replace(str(prompt), "/dev/null")
     out = in_window(f"cd {shlex.quote(d)} && {trial}") or "(no exit after 30 s)"
     remove_made_up(near)
@@ -327,10 +334,14 @@ def land(stash):
     line = f'{prefix}{meta["run"]} "$(cat {shlex.quote(str(prompt))})"'
     (stash / "resume.sh").write_text(f"cd {shlex.quote(d)} && {line}\n")
     sid = ID.search(meta["run"])
-    window = open_window(os.path.basename(program), f"tp-{sid.group(0)[:8] if sid else secrets.token_hex(3)}", d)
+    window = None
+    if not meta["here"]:  # on this machine, the user's own terminal takes the place of the window
+        window = open_window(os.path.basename(program), f"tp-{sid.group(0)[:8] if sid else secrets.token_hex(3)}", d)
     check = try_line(line, sid.group(0), prompt, d, placed) if sid else None
-    sh([find_tmux(), "send-keys", "-t", f"={window}", "-l", line])  # typed in, not run: Enter starts it
-    print(MARK + json.dumps({"window": window, "line": line, "notes": notes, "check": check}), flush=True)
+    if window:
+        sh([find_tmux(), "send-keys", "-t", f"={window}", "-l", line])  # typed in, not run: Enter starts it
+    result = {"window": window, "resume": str(stash / "resume.sh"), "line": line, "notes": notes, "check": check}
+    print(MARK + json.dumps(result), flush=True)
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -472,7 +483,10 @@ class Progress:
 
 
 def ssh_cmd(host):
-    """ssh to HOST over one shared connection: the user's, if their ssh config makes one, else its own."""
+    """ssh to HOST over one shared connection: the user's, if their ssh config makes one, else its own.
+    On localhost, a shell here instead."""
+    if host == LOCAL:
+        return ["sh", "-c"]
     opts = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=20"]
     if not re.search(r"^controlpath (?!none$)", sh(["ssh", "-G", host]).stdout.lower(), re.M):
         ctl = os.path.join(tempfile.gettempdir(), "teleport-ssh-%C")
@@ -516,7 +530,9 @@ def cmd_send(a):
     here = shutil.which(program)
     local = {"host": socket.gethostname(), "home": str(Path.home()), "tmp": tempfile.gettempdir(),
              "uid": os.getuid(), "cwd": os.path.realpath(os.getcwd())}  # fmt: skip
-    meta = {"run": a.run, "prompt": a.prompt, "dir": a.dir, "setup": a.setup, "local": local, "version": version_of(here) if here else (None, ()),
+    if a.host == LOCAL and os.path.realpath(os.path.expanduser(a.dir or ".")) == local["cwd"]:
+        die("on localhost, --dir must name a directory other than this one")
+    meta = {"run": a.run, "prompt": a.prompt, "dir": a.dir, "setup": a.setup, "local": local, "here": a.host == LOCAL, "version": version_of(here) if here else (None, ()),
             "files": [{"from": str(p.resolve()), "to": to} for p, to in files]}  # fmt: skip
     items, t0 = bundle(files, meta, re.compile(a.cut) if a.cut else None), time.time()
     total = sum(len(d) if d is not None else p.lstat().st_size for _, p, d in items)
@@ -542,25 +558,28 @@ def cmd_send(a):
         ssh.wait()
         if not result:
             die(f"on {a.host}: {b''.join(err).decode(errors='replace')[-2000:]}")
-        bars.done(task, f"opened {result['window']}")
+        bars.done(task, f"opened {result['window']}" if result["window"] else "placed them")
     for n in result["notes"]:
         print(f"note    {n}")
     for c in result["check"] or []:
         print(f"check   {c}")
     print(f"time    {time.time() - t0:.1f} s")
     print(f"line    {result['line']}")
-    print(f"resume  ssh -t {a.host} tmux attach -t {result['window']}   (then press Enter: the line is typed in)")
+    if result["window"]:
+        print(f"resume  ssh -t {a.host} tmux attach -t {result['window']}   (then press Enter: the line is typed in)")
+    else:
+        print(f"resume  bash {result['resume']}   (in a terminal here: it goes to the directory and runs the line)")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("probe", help="facts about HOST: the program and the working directory; changes nothing")
-    p.add_argument("host")
+    p.add_argument("host", help="an ssh host, or localhost for this machine")
     p.add_argument("program", help="the agent's program, such as claude")
     p.add_argument("dir", nargs="?", help="the working directory on HOST (else the same path, under its home)")
     s = sub.add_parser("send", help="move the session; print how to resume it")
-    s.add_argument("host")
+    s.add_argument("host", help="an ssh host, or localhost for this machine")
     s.add_argument("files", nargs="+", metavar="FILE", help="a file or folder of the session, or LOCAL=REMOTE")
     s.add_argument(
         "--run", required=True, help="the command that resumes the session; the prompt becomes its last argument"
