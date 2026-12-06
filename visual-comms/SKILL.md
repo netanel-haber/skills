@@ -14,7 +14,7 @@ Follow the user's instructions first, then the host project's look and rules, th
 2. **Choose one form for each fact,** and show each fact once.
    - One result: the number, its unit and its state, with its conditions next to it.
    - A few values to compare: a table. A trend or a tradeoff: a chart.
-   - A flow: a plain-text diagram or a simple SVG.
+   - A flow or a layout: a plain-text diagram or a simple SVG. Draw a layout to scale when its sizes are the point.
    - A command or a config: a code block with a copy button.
    - Full commands, logs, methods and raw data: a collapsed `<details>`.
 3. **Lay out the page.**

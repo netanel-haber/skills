@@ -38,6 +38,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Tell the subagents to write only their output file.
 
 4. **Write the overviews.** Copy the `"overview"` text of each notes file into `overview-N.md`. For a stack, put a short primer at the top of the first overview.
+   - If the PR replaces a design that the reader may not know, such as a data layout, a protocol or an algorithm, start the overview with a primer: the parts, the old and the new design as plain-text diagrams, and why the code must change. The reader must understand the PR without knowing either design.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
    - Run the `coding-comms` skill on each text.

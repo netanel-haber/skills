@@ -3,7 +3,7 @@ name: coding-comms
 description: "Write and review text about code: PR and commit messages, reviews, issues, comments, docstrings, release notes, design docs and answers to questions."
 ---
 
-Follow the user's instructions first, then the project's rules and recent style (such as title prefixes), then this skill. Do every step.
+Follow the user's instructions first, then the project's rules and recent style (such as title prefixes), then this skill. Do every step. If the user has published texts of the same kind, such as merged PR descriptions, read a few recent ones and match their shape.
 
 1. **Read the whole change**, then **list the facts** the reader needs and cannot see in it: what it does, why, costs, limits, what was and was not tested, and measured numbers with their setup. Put each change on its own line. Mark it **major** if a user would notice it or search for it: a new API, platform, format or type, changed behavior or results, a removed feature, or a measured speedup.
 2. **Draft** from the template below. Write very simply: common words, exact technical terms, short, complete sentences with one idea each, active voice. Use the passive when it puts the thing the reader asked about first: "Requests are split between the workers", not "Each worker handles 1/4 of the requests". Do not use the instantaneous present ("I check the logs now"); write "I'll check the logs". To shorten, cut facts, not verbs or articles.
@@ -17,7 +17,7 @@ Follow the user's instructions first, then the project's rules and recent style 
    - For each claim, find the code that makes it true, and add its conditions.
    - Write the title last. Name every major change with its scope: "Windows builds for the CLI", not "Windows support". Shorten the words, never the list; above about 90 characters, tell the user to consider splitting the change. Name the change, not its parts: "Add retry support to the upload client", not "Add retry counts and timeouts to the upload client".
    - Start the body with what the change does, not with "This PR".
-   - Define any name you made up.
+   - Define each name that the reader may not know, also a name that the change itself adds.
    - Read the draft as someone who knows the project but did not see your work. They must be able to say what the change does and why. If they cannot, add the missing sentence in their words.
    - Use only the markup that the destination renders. If you cannot test it, write plain text and tell the user.
    - In anything public, commits included, remove secrets, personal data, internal paths, hosts, ticket IDs and unreleased products. If unsure, treat it as public.
