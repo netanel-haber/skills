@@ -49,7 +49,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Run the `coding-comms` skill on each text.
    - Run the `sem-compress` skill on the notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
    - Read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
-   - Run the cold read of `coding-comms` on the overview (step 5 of "Long texts") and on the three longest notes.
+   - Run the cold read of `coding-comms` on the overview (step 6 of "Long texts") and on the three longest notes.
 
 6. **Check and make the page.**
    - Run `python3 -I EZ check DIR/ez-review.json`. Fix all missing notes.
