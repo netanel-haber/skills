@@ -30,6 +30,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Run `python3 -I EZ brief --mode review` (or `--mode explain`). The output is the section "Brief for note writers" of this file, with the mode filled in.
    - Add the background that the writers need: what the system does, earlier review themes, the preferences of the user, the words that the user uses, and what the user already decided.
    - Do steps 1 to 3 of "Long texts" (`coding-comms`) before the notes: the reader, the facts script and the word list. Put the word list in the brief; the notes and the overview use only its words.
+   - Find the earlier PRs that added special cases for what this PR replaces: search the merged PRs and `git log -S` for the model, the feature and the checks that the old design needed. For each one that the PR leaves unused, add a finding that asks whether to remove it.
    - A writer that does not have this background explains the code to itself, not to the reader. If you can, use writers that can read this conversation.
    - Save the result as `DIR/BRIEF.md`.
    - Write `notes-N/agent/notes.json`. Every hunk must have a note.
@@ -44,6 +45,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - the findings as a numbered list, each with its hunk and its ask.
    - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`). Lists do not nest: a "- " line inside a numbered list ends it, and the next number starts again at 1. Check the overview with the page's `md()` function (under `node`) when you have no browser.
    - For a stack, put a short primer at the top of the first overview.
+   - Keep the overview to about 1,500 words. It tells the story and the findings; a detail that belongs to one hunk (a byte layout, the reason for a refusal, an edge case) goes in that hunk's note, with at most one sentence in the overview.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
    - Run the `coding-comms` skill on each text.
