@@ -29,7 +29,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
 3. **Write the notes.**
    - Run `python3 -I EZ brief --mode review` (or `--mode explain`). The output is the section "Brief for note writers" of this file, with the mode filled in.
    - Add the background that the writers need: what the system does, earlier review themes, the preferences of the user, the words that the user uses, and what the user already decided.
-   - Add the word list (`coding-comms`): each word for a part of the system, with its one meaning. The notes and the overview use only these words, so write the list before the notes.
+   - Do steps 1 to 3 of "Long texts" (`coding-comms`) before the notes: the reader, the facts script and the word list. Put the word list in the brief; the notes and the overview use only its words.
    - A writer that does not have this background explains the code to itself, not to the reader. If you can, use writers that can read this conversation.
    - Save the result as `DIR/BRIEF.md`.
    - Write `notes-N/agent/notes.json`. Every hunk must have a note.
@@ -38,21 +38,18 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Give each subagent its own output file. A file that sorts later by path replaces the same fields of an earlier file, so a subagent that rewrites some notes writes only those entries.
    - Tell the subagents to write only their output file.
 
-4. **Write the overviews.** Start from the `"overview"` text of each notes file, and write `overview-N.md` with `coding-comms` (the reader's questions, the rule before the measured cases, numbers that follow from the inputs) and its figures with `visual-comms`, in this order. The reader must understand the PR without knowing the code it changes.
-   1. What the PR changes and why, in general terms, in a few sentences. No measured number here.
-   2. A word list, when the PR's subject uses words that the reader may not know: each word with its one meaning. Use only these words in the overview and in the notes.
-   3. If the PR replaces a design, such as a data layout, a protocol or an algorithm: the old design and the new one, each as a figure, and what was wrong with the old one.
-   4. If the PR changes performance or capacity: the rule first (what the gain depends on, and in which direction), then the measured cases as examples, each with its setup.
-   5. One run from start to end, in numbered steps that name the hunks; then "Read in this order" with the 3 to 6 most important hunks.
-   6. What was tested and what was not, then the open asks.
-   - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`). Lists do not nest: a "- " line inside a numbered list ends it, and the next number starts again at 1.
+4. **Write the overviews** with the "Long texts" procedure of `coding-comms`, from the `"overview"` text of each notes file, into `overview-N.md`. The reader must understand the PR without knowing the code it changes. Keep the reader file (`questions.md`) and the facts script (`facts.py`) in `DIR`. In the outline's last part, put:
+   - one run from start to end, in numbered steps that name the hunks ("`backend.py` hunk #4"), then "Read in this order" with the 3 to 6 most important hunks;
+   - what the PR tested and what it did not, by kind of test;
+   - the findings as a numbered list, each with its hunk and its ask.
+   - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`). Lists do not nest: a "- " line inside a numbered list ends it, and the next number starts again at 1. Check the overview with the page's `md()` function (under `node`) when you have no browser.
    - For a stack, put a short primer at the top of the first overview.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
    - Run the `coding-comms` skill on each text.
    - Run the `sem-compress` skill on the notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
    - Read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
-   - Run the cold read of `coding-comms` on the overview and on the three longest notes. Fix and repeat until the cold reader lists nothing.
+   - Run the cold read of `coding-comms` on the overview (step 5 of "Long texts") and on the three longest notes.
 
 6. **Check and make the page.**
    - Run `python3 -I EZ check DIR/ez-review.json`. Fix all missing notes.
