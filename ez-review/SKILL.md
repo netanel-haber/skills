@@ -95,7 +95,7 @@ When you report the state of a review, or the result of a check, use these secti
 - **Issues not worth pursuing:** each problem that needs no action, with the reason after "Why not:".
 - **Changes made:** what you changed in the notes, the overview or the page.
 - **Evidence:** the checks that you ran, with the result, and the paths of the scripts.
-- **Gates:** the result of the cold read and of the screenshots, or why one did not run.
+- **Gates:** the result of the cold read (its questions answered from the text, and those it could not answer) and of the screenshots, or why one did not run.
 
 ## Brief for note writers
 
