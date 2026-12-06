@@ -62,6 +62,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
 7. **Change the text when the user asks.**
    - When the user pastes a note or a draft and asks for a new version, write the new text in a later notes file, for example `notes-N/zz_manual/notes.json`. A later file replaces the same fields of an earlier file.
    - When the user points out a problem, fix every instance of its kind in the overview and in all the notes (`coding-comms`, step 6), then run the cold read again.
+   - When another reviewer made a page or notes for the same PR, merge them: check each of its claims in the source, keep each finding, ask or wording that is better than yours, and drop what does not hold. Tell the user what you took and what you dropped, and why.
    - Make the page again, and show the new text to the user.
 
 8. **Update for new commits.**
