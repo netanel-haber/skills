@@ -164,7 +164,7 @@ Before you write the output, check each note with the `coding-comms` checks: a t
 
 Most hunks do not have an ask. Write an ask only for a probable bug, a real question or a useful nit.
 
-- Use 1 to 4 sentences. Or use one claim, a short list of evidence, and one question.
+- Respect the author's time: 1 to 4 sentences and at most about 70 words for each issue (`check` flags a longer one). Give evidence as pointers (a name and a line), not as a walk through the code; the author knows the code. Leave the full reasoning in the note.
 - State facts that you examined as facts. Use one hedge or fewer, and only on the conclusion.
 - Do not use humble openers, for example "Am I missing..." or "If I read it right". Do not give compliments.
 - Name the code first. Put line numbers in parentheses, for example "`store_state` (L812)". The first sentence says what the lines that the comment is attached to do in the problem, so that the reader sees why the comment is there.

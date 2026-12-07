@@ -1402,6 +1402,9 @@ def split_to(files, out):
                 fh.write("\n")
 
 
+ASK_WORDS = 70  # a draft comment costs the author time: at most this many words per issue
+
+
 def readability_problems(text):
     """What makes a note hard to read: a code name in its first sentence, a
     sentence that chains code names, a relation verb instead of an action,
@@ -1451,7 +1454,10 @@ def cmd_check(args):
         for i in missing:
             print("  missing", i)
         for i, a in asks:
-            print(f"  {a.get('priority', '?'):8} {i}  {a.get('title', '')}")
+            words = len(a.get("text", "").split())
+            issues = max(1, len(re.findall(r"^- ", a.get("text", ""), re.M)))
+            long = f"  TOO LONG: {words} words for {issues} issue(s), keep to {ASK_WORDS} each" if words > ASK_WORDS * issues else ""
+            print(f"  {a.get('priority', '?'):8} {i}  {a.get('title', '')}{long}")
         hard = [(i, readability_problems(notes["hunks"][i]["note"])) for i in ids if i not in missing]
         hard = [(i, p) for i, p in hard if p]
         if hard:
