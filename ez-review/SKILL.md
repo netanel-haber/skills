@@ -72,6 +72,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Write new notes for the hunks that `carry` shows as "changed" or "new". The note of a changed hunk starts with one sentence, "**Changed since <commit>:**", that tells what changed and why. The rest of the note describes the code as it is now.
    - Read the notes of the "moved" and "unchanged" hunks too: a change in a different hunk can make them false. Correct them without a "Changed since" sentence.
    - Hunk numbers change. Update the `hunks:` lines of the order file and the hunk numbers in the overview.
+   - Add a short "Since the last review" list to the overview, just before the findings, where its words are already explained. Ask about what the update removed in its new terms ("restore the refusal", not "keep it").
 
 9. **Record posted comments.**
    - When the user posts a draft, set `"posted_url"` on its `ask`. The draft then goes out of the To do list.
