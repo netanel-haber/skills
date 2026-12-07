@@ -1404,7 +1404,8 @@ def split_to(files, out):
 
 def readability_problems(text):
     """What makes a note hard to read: a code name in its first sentence, a
-    sentence that chains code names, and long sentences. A reference to a
+    sentence that chains code names, a relation verb instead of an action,
+    a judgment word instead of a fact, and long sentences. A reference to a
     hunk ("`a.py` hunk #2") says where to look, so it does not count."""
     problems = []
     text = re.sub(r"`[^`]+` hunk #\d+", "", " ".join(text.split()))
@@ -1414,6 +1415,13 @@ def readability_problems(text):
     chained = [t for t in sentences if len(re.findall(r"`[^`]+`", t)) >= 3]
     if chained:
         problems.append(f"{len(chained)} sentence(s) with 3 or more code names")
+    relation = [t for t in sentences if re.search(
+        r"\b(?:is|are) (?:handled|backed|driven|managed) by\b|\bdelegates to\b|\b(?:through|via) `", t)]
+    if relation:
+        problems.append(f"{len(relation)} sentence(s) with a relation verb instead of an action")
+    judged = sorted({w.lower() for w in re.findall(r"\b(?:correctly|properly|simply|seamlessly)\b", text, re.I)})
+    if judged:
+        problems.append("judgment words instead of facts: " + ", ".join(judged))
     long = [t for t in sentences if len(t.split()) > 30]
     if long:
         problems.append(f"{len(long)} sentence(s) over 30 words")

@@ -155,7 +155,7 @@ Rules:
 - **GPU kernels:** tell where the data is (global memory, shared memory, registers, tensor memory). Tell which grid, warps and threads do the work. Tell what they calculate, and where they write the result.
 - **References:** "#N" is hunk N of the same file. "other.py hunk #N" is hunk N of a different file.
 
-Before you write the output, read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
+Before you write the output, check each note with the `coding-comms` checks: a thing that acts as the subject and its action as the verb, the usual behavior before what differs, what would go wrong, and a note that still makes sense with its code names deleted. Then read it as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again. Experts misjudge what a newcomer understands even when they try to imagine it, so for a review page, give a sample of notes to a cold reader as well (`coding-comms`, Long texts, step 6).
 
 ### Draft comments ("ask")
 
