@@ -1403,12 +1403,14 @@ def split_to(files, out):
 
 
 def readability_problems(text):
-    """What makes a note hard to read: code names in its first sentence, a
-    sentence that chains code names, and long sentences."""
+    """What makes a note hard to read: a code name in its first sentence, a
+    sentence that chains code names, and long sentences. A reference to a
+    hunk ("`a.py` hunk #2") says where to look, so it does not count."""
     problems = []
-    sentences = [t for t in re.split(r"(?<=[.!?])\s+(?=[A-Z*`(])", " ".join(text.split())) if t]
-    if sentences and len(re.findall(r"`[^`]+`", sentences[0])) > 1:
-        problems.append(f"first sentence names {len(re.findall(r'`[^`]+`', sentences[0]))} code names")
+    text = re.sub(r"`[^`]+` hunk #\d+", "", " ".join(text.split()))
+    sentences = [t for t in re.split(r"(?<=[.!?])\s+(?=[A-Z*`(])", text) if t]
+    if sentences and re.findall(r"`[^`]+`", sentences[0]):
+        problems.append("first sentence names code instead of saying what happens")
     chained = [t for t in sentences if len(re.findall(r"`[^`]+`", t)) >= 3]
     if chained:
         problems.append(f"{len(chained)} sentence(s) with 3 or more code names")

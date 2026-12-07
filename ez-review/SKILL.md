@@ -128,9 +128,11 @@ The reader of a note sees one hunk and did not see your work. The note must let 
 
 Write each note with the `coding-comms` skill: simple words, exact technical terms, short sentences, active voice. Then run the `sem-compress` skill on your notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
 
+Say what the code makes happen in the running system, to which data, and why it matters, in things the reader can picture: a server that starts, a request, a row that is written, a file, a page of memory. Do not describe the structure of the code: which class has which property, which function calls which, which flag goes where. A note that describes structure is unreadable at any length, so do not fix it by cutting words or by adding words around it; say what it means instead. Each sentence answers the question that the sentence before it raises.
+
 Shape of a hunk note:
-1. What the hunk changes, in one or two sentences, as a plain action in the overview's words. The first sentence names no class, function or variable, unless it is the one thing the hunk adds, and then it says in the same sentence what that thing does. If the change is clear only next to the old behavior, tell the old behavior ("Before, ...").
-2. Why, in one sentence, only if the reader cannot see the reason in the diff.
+1. What the hunk makes happen, in one or two sentences, in the overview's words: "When the server starts, ...", "vLLM normally ...; here the model ...". The first sentence names no class, function or variable. If the change is clear only next to the old behavior, tell the old behavior ("Before, ...").
+2. Why, as cause and effect that the reader can follow, only if the reader cannot see the reason in the diff.
 3. Then only the labels that apply, each as one short paragraph:
    - **Decide:** the reader must choose. Tell what occurs now, the options and your recommendation.
    - **Check:** a risk that the reader must examine. Tell the risk and how certain you are.
@@ -141,15 +143,15 @@ Rules:
 - Use one to three sentences for most hunks. Use eight sentences or fewer for a main hunk: a new file, a new function, a changed algorithm.
 - Do not use fixed headings, "none" entries, or a list of what you did not examine. If a point that you did not examine is important, write it under Check as one sentence.
 - In review mode, do not go through the lines one by one, and do not repeat the code: types, shapes, formulas, argument lists. Give a line number only if the reader must find one line.
-- Leave out every code name that the reader does not need. When you need one, say in a few words what it is, and use at most one per sentence. Never chain names: "`SdsaCoreSpec` and `SdsaIndexerSpec` are self-addressed through `SelfAddressed`" is unreadable; "Both SDSA caches compute their own write slots, because in block first vLLM's slots would point at the wrong pages" says the same.
-- Readability comes from cutting noise, not from adding explanation. A note rewritten for readability is no longer than before unless it adds a fact the reader needs.
+- Translate each code word into what it means. A code name comes last, as where to look ("(`jobs.py` hunk #4)"), or once, after the meaning is clear; use at most one per sentence. Never chain names: "`UploadJob` and `ResizeJob` are idempotent through `IdempotentMixin`" says nothing to a reader who does not know these classes. "If a worker dies during an upload or a resize, the job runs again, and the second run writes the same file to the same place" says what happens and why it is safe.
+- Length follows meaning: as long as the explanation needs, no longer. Never trade meaning for brevity.
 - Describe the code as it is now. Do not tell the history of your work or of this page. One exception: if the task gives a commit that the reader already reviewed, the note of a hunk that changed since then starts with one sentence, "**Changed since <commit>:**", that tells what changed and why.
 - Use only the markup that the page renders. The list is at the top of `ez_review.py`. A note's column is narrow: use a list, not a table.
 - Use the words of the word list in this brief, each with its one meaning.
 - Give the name of the thing. Do not use "it" or "this" if the reader cannot see what it is.
 - Do not give compliments.
 - **File note:** two or three sentences: what the file is, what the PR changes in it, and which hunk to read first.
-- **Tests:** tell what each test proves, and how many cases ran before and run now. Put a coverage gap under Check, with its risk.
+- **Tests:** tell what scenario each test runs and which wrong behavior it would catch, and how many cases ran before and run now. Put a coverage gap under Check, with its risk.
 - **GPU kernels:** tell where the data is (global memory, shared memory, registers, tensor memory). Tell which grid, warps and threads do the work. Tell what they calculate, and where they write the result.
 - **References:** "#N" is hunk N of the same file. "other.py hunk #N" is hunk N of a different file.
 
@@ -163,7 +165,7 @@ Most hunks do not have an ask. Write an ask only for a probable bug, a real ques
 - State facts that you examined as facts. Use one hedge or fewer, and only on the conclusion.
 - Do not use humble openers, for example "Am I missing..." or "If I read it right". Do not give compliments.
 - Name the code first. Put line numbers in parentheses, for example "`store_state` (L812)".
-- Tell what the code does now. Tell what to do instead. End with one question or one suggestion.
+- Tell what goes wrong and when, then what to do instead. End with one question or one suggestion. An ask is for the author, who knows the code, so it may use code names.
 - A ```` ```suggestion ```` replaces exactly the lines from `start_line` to `line`. Set both, so that the link shows the lines to select on GitHub, and make the suggestion's text keep every line in that range that must stay.
 - Do not ask for an assert or a check for a condition that is always true. Ask for a comment that tells why the code is correct.
 - You can ask for a check on public API input when bad input gives wrong results and no error.
