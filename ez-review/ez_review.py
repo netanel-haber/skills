@@ -32,6 +32,7 @@ Notes files:
                                      "trivial": false, "summary": "...", "note": "...",
                                      "ask": {"priority": "should|question|nit", "title": "...",
                                              "text": "draft comment", "line": 123,
+                                             "start_line": 120 (for a comment or suggestion on lines 120-123),
                                              "posted_url": "set this when you post the draft"}}},
      "threads": {"<discussion id>": {"state": "open|addressed|answered", "why": "..."}}}
 
@@ -297,7 +298,8 @@ def build_pr(cfg, out):
     for hid, entry in notes["hunks"].items():  # an ask with "line" and no "link": link that line on GitHub
         a = entry.get("ask")
         if a and a.get("line") and not a.get("link") and cfg.get("url"):
-            a["link"] = f'{cfg["url"]}/files#diff-{anchors.get(hid.rsplit("#", 1)[0], "")}R{a["line"]}'
+            lines = f'R{a["start_line"]}-R{a["line"]}' if a.get("start_line") else f'R{a["line"]}'
+            a["link"] = f'{cfg["url"]}/files#diff-{anchors.get(hid.rsplit("#", 1)[0], "")}{lines}'
     ids = {h["id"] for f in files for h in f["hunks"]}
     unknown = sorted(set(notes["hunks"]) - ids)
     missing = sorted(ids - set(notes["hunks"]))

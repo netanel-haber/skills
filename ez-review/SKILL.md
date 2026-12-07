@@ -162,6 +162,7 @@ Most hunks do not have an ask. Write an ask only for a probable bug, a real ques
 - Do not use humble openers, for example "Am I missing..." or "If I read it right". Do not give compliments.
 - Name the code first. Put line numbers in parentheses, for example "`store_state` (L812)".
 - Tell what the code does now. Tell what to do instead. End with one question or one suggestion.
+- A ```` ```suggestion ```` replaces exactly the lines from `start_line` to `line`. Set both, so that the link shows the lines to select on GitHub, and make the suggestion's text keep every line in that range that must stay.
 - Do not ask for an assert or a check for a condition that is always true. Ask for a comment that tells why the code is correct.
 - You can ask for a check on public API input when bad input gives wrong results and no error.
 - An `assert` always runs. Do not write about `python -O`.
@@ -175,7 +176,7 @@ Write one JSON file. Your task message gives the path.
 {"files": {"<path>": {"summary": "one line", "note": "what the change in the file does, and what to read first"}},
  "hunks": {"<path>#<i>": {"severity": "important|question|nit|pre-existing|info", "trivial": false,
            "summary": "one line, 14 words or fewer, as the reader would say it", "note": "...",
-           "ask": {"priority": "should|question|nit", "title": "...", "text": "...", "line": 123}}},
+           "ask": {"priority": "should|question|nit", "title": "...", "text": "...", "line": 123, "start_line": 120}}},
  "overview": "150 to 350 words of Markdown: what the PR changes and why, in general terms; numbered steps of one run from start to end; 'Read in this order' with the 3 to 6 most important hunks; what was tested and what was not; the open asks"}
 ```
 
