@@ -568,7 +568,7 @@ body.single .prhead{display:none}
 <div id="help" hidden><b>Keys</b><table><tr><td>j / k</td><td>next / previous unviewed hunk</td></tr><tr><td>v</td><td>mark the current hunk viewed, go to the next</td></tr><tr><td>Space</td><td>on a checkbox: check it, go to the next one</td></tr><tr><td>Tab</td><td>on a checkbox: next checkbox</td></tr><tr><td>?</td><td>show / hide this help</td></tr></table><div class="loc" id="built"></div></div>
 <div id="topbar"><b class="ttl"></b>
   <button class="navbtn" title="show / hide the file list">☰ files</button>
-  <label title="show old and new code side by side, in all PRs; a hunk that only adds lines stays inline"><input type="checkbox" id="splitchk"> split view</label>
+  <label title="show old and new code side by side, in all PRs; a hunk that only adds or only removes lines stays in one panel"><input type="checkbox" id="splitchk"> split view</label>
   <span class="sp"></span>
   <button class="copystate" title="copy the viewed marks and settings of all PRs, to paste in another browser">Copy review state</button>
   <button class="pastestate" title="replace this browser's viewed marks and settings with ones copied from another browser">Paste review state…</button>
@@ -837,7 +837,8 @@ let SPLIT = !!store.get('review:split', true);
 function paintDiff(el, hideWS) {
   el._hideWS = hideWS;
   const lines = hideWS ? (el._ws = el._ws || el._h.ws || wsLines(el._h.lines)) : el._h.lines;
-  const tb = el.querySelector('table'), split = SPLIT && lines.some(l => l[0] === '-');  // a hunk that only adds stays inline
+  // a hunk that only adds or only removes lines stays in one panel: the other side would be empty
+  const tb = el.querySelector('table'), split = SPLIT && lines.some(l => l[0] === '-') && lines.some(l => l[0] === '+');
   tb.classList.toggle('split', split);
   tb.innerHTML = rowsHtml(lines, el._py, split);
   el._cnt = {a: lines.filter(l => l[0] === '+').length, d: lines.filter(l => l[0] === '-').length};
