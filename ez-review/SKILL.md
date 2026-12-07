@@ -169,6 +169,7 @@ Most hunks do not have an ask. A hunk with two separate comments has a list of a
 - Do not use humble openers, for example "Am I missing..." or "If I read it right". Do not give compliments.
 - Name the code first. Put line numbers in parentheses, for example "`store_state` (L812)". The first sentence says what the lines that the comment is attached to do in the problem, so that the reader sees why the comment is there.
 - When a note or an ask cites the PR description, name its section.
+- A compression pass on another author's PR: put each compression in its own commit on a branch from the author's head (each commit applies alone), and run the PR's tests on the branch. Then add one ask per commit, on the hunk it compresses: "Here is a suggestion to compress this code by <what it does>: [<short hash>](<commit URL>). Decide if and how much of this you'd like to upstream. Resolve at your discretion." 
 - Tell what goes wrong and when, then what to do instead. End with one question or one suggestion. An ask is for the author, who knows the code, so it may use code names.
 - A ```` ```suggestion ```` replaces exactly the lines from `start_line` to `line`. Set both, so that the link shows the lines to select on GitHub, and make the suggestion's text keep every line in that range that must stay.
 - Do not ask for an assert or a check for a condition that is always true. Ask for a comment that tells why the code is correct.
