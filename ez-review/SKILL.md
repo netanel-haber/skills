@@ -62,6 +62,8 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - When the user pastes a note or a draft and asks for a new version, write the new text in a later notes file, for example `notes-N/zz_manual/notes.json`. A later file replaces the same fields of an earlier file.
    - When the user points out a problem, fix every instance of its kind in the overview and in all the notes (`coding-comms`, step 6), then run the cold read again.
    - After a rewrite of the overview, run a pass over every notes file against it (one subagent for each file): remove what the overview now explains, correct what the rewrite changed, and report each claim of the overview that the code contradicts.
+   - When one behavior comes from two hunks (one picks a kernel, the other passes each layer's format), both notes and the overview name both hunks, and every note that mentions it says the same.
+   - Count the overview's words after each round of fixes. A fix that adds words to the overview is usually a hunk detail: put it in that hunk's note, and keep at most one sentence in the overview.
    - After a rewrite of the notes, check each claim and each hunk link of the overview against the notes and the code: a rewrite that reads the code again finds the overview's errors (a wrong hunk number, a setup that a change does affect).
    - Before a finding says that something is not tested, read every test that could cover it, and say which kind of test misses what.
    - When another reviewer made a page or notes for the same PR, merge them: check each of its claims in the source, keep each finding, ask or wording that is better than yours, and drop what does not hold. Tell the user what you took and what you dropped, and why.
@@ -143,10 +145,10 @@ Shape of a hunk note:
 Rules:
 - Use one to three sentences for most hunks. Use eight sentences or fewer for a main hunk: a new file, a new function, a changed algorithm.
 - Do not use fixed headings, "none" entries, or a list of what you did not examine. If a point that you did not examine is important, write it under Check as one sentence.
-- In review mode, do not go through the lines one by one, and do not repeat the code: types, shapes, formulas, argument lists. Give a line number only if the reader must find one line.
+- In review mode, do not go through the lines one by one, and do not repeat the code: types, shapes, formulas, argument lists. Give a line number only if the reader must find one line, and only a line that the hunk shows; for a line outside it, say what that line does.
 - Translate each code word into what it means. A code name comes last, as where to look ("(`jobs.py` hunk #4)"), or once, after the meaning is clear; use at most one per sentence. Never chain names: "`UploadJob` and `ResizeJob` are idempotent through `IdempotentMixin`" says nothing to a reader who does not know these classes. "If a worker dies during an upload or a resize, the job runs again, and the second run writes the same file to the same place" says what happens and why it is safe.
 - Length follows meaning: as long as the explanation needs, no longer. Never trade meaning for brevity.
-- Describe the code as it is now. Do not tell the history of your work or of this page. One exception: if the task gives a commit that the reader already reviewed, the note of a hunk that changed since then starts with one sentence, "**Changed since <commit>:**", that tells what changed and why.
+- Describe the code as it is now. Do not tell the history of your work or of this page. One exception: if the task gives a commit that the reader already reviewed, the note of a hunk that changed since then starts with one sentence, "**Changed since <commit>:**", that tells what changed in behavior and why. The overview says once what that commit is ("the commit you last reviewed").
 - Use only the markup that the page renders. The list is at the top of `ez_review.py`. A note's column is narrow: use a list, not a table.
 - Use the words of the word list in this brief, each with its one meaning.
 - Give the name of the thing. Do not use "it" or "this" if the reader cannot see what it is.
