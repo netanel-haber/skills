@@ -45,7 +45,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - the findings as a numbered list, each with its hunk and its ask.
    - The page renders Markdown tables and ```` ```html ```` blocks. Draw figures as HTML boxes, with the page's CSS variables for color (`--info`, `--pre`, `--q`, `--line`, `--muted`, `--panel`). Lists do not nest: a "- " line inside a numbered list ends it, and the next number starts again at 1. Check the overview with the page's `md()` function (under `node`) when you have no browser.
    - For a stack, put a short primer at the top of the first overview.
-   - Keep the overview to about 1,500 words. It tells the story and the findings; a detail that belongs to one hunk (a byte layout, the reason for a refusal, an edge case) goes in that hunk's note, with at most one sentence in the overview.
+   - Keep the overview to about 1,000 words, not counting tables and figures. It tells the story and the findings; a detail that belongs to one hunk (a byte layout, the reason for a refusal, an edge case) goes in that hunk's note, with at most one sentence in the overview.
 
 5. **Edit the text.** Do this for every note, summary, draft comment and overview, before you make the page.
    - Run the `coding-comms` skill on each text.
@@ -72,7 +72,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Write new notes for the hunks that `carry` shows as "changed" or "new". The note of a changed hunk starts with one sentence, "**Changed since <commit>:**", that tells what changed and why. The rest of the note describes the code as it is now.
    - Read the notes of the "moved" and "unchanged" hunks too: a change in a different hunk can make them false. Correct them without a "Changed since" sentence.
    - Hunk numbers change. Update the `hunks:` lines of the order file and the hunk numbers in the overview.
-   - Add a short "Since the last review" list to the overview, just before the findings, where its words are already explained. Ask about what the update removed in its new terms ("restore the refusal", not "keep it").
+   - Rewrite the overview for the PR as it is now, greenfield: no section about what changed since the last review, and no words such as "now", "no longer" or "gone". The notes' "Changed since" sentences and the page's changed marks show the update.
 
 9. **Record posted comments.**
    - When the user posts a draft, set `"posted_url"` on its `ask`. The draft then goes out of the To do list.
