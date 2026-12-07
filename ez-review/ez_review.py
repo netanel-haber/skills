@@ -1402,6 +1402,22 @@ def split_to(files, out):
                 fh.write("\n")
 
 
+def readability_problems(text):
+    """What makes a note hard to read: code names in its first sentence, a
+    sentence that chains code names, and long sentences."""
+    problems = []
+    sentences = [t for t in re.split(r"(?<=[.!?])\s+(?=[A-Z*`(])", " ".join(text.split())) if t]
+    if sentences and len(re.findall(r"`[^`]+`", sentences[0])) > 1:
+        problems.append(f"first sentence names {len(re.findall(r'`[^`]+`', sentences[0]))} code names")
+    chained = [t for t in sentences if len(re.findall(r"`[^`]+`", t)) >= 3]
+    if chained:
+        problems.append(f"{len(chained)} sentence(s) with 3 or more code names")
+    long = [t for t in sentences if len(t.split()) > 30]
+    if long:
+        problems.append(f"{len(long)} sentence(s) over 30 words")
+    return problems
+
+
 def cmd_check(args):
     """Report notes coverage and draft comments for every PR in a config."""
     conf_path = pathlib.Path(args.config).resolve()
@@ -1425,6 +1441,12 @@ def cmd_check(args):
             print("  missing", i)
         for i, a in asks:
             print(f"  {a.get('priority', '?'):8} {i}  {a.get('title', '')}")
+        hard = [(i, readability_problems(notes["hunks"][i]["note"])) for i in ids if i not in missing]
+        hard = [(i, p) for i, p in hard if p]
+        if hard:
+            print(f"  {len(hard)} notes may be hard to read (see the brief's rules):")
+        for i, p in hard:
+            print(f"    {i}: {'; '.join(p)}")
         bad += len(missing)
     sys.exit(1 if bad else 0)
 

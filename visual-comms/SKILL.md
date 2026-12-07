@@ -60,6 +60,7 @@ Follow the user's instructions first, then the host project's look and rules, th
 ## Numbers and tables
 
 - Give each number its unit, in its label or its column header. Right-align numbers and left-align text.
+- Name each row and column dimension by its exact meaning in the system ("attention TP, experts on EP", not "TP"), so that no reader takes it for something else.
 - Use thousands separators, and the same decimals in a column. Give measured values their spread and count.
 - Show a change as before → after, with the result in bold.
 - Put the conditions that differ between numbers next to each number, and the shared environment in a box of its own.

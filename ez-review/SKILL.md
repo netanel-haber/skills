@@ -51,10 +51,10 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Run the `coding-comms` skill on each text.
    - Run the `sem-compress` skill on the notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
    - Read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again.
-   - Run the cold read of `coding-comms` on the overview (step 6 of "Long texts") and on the three longest notes.
+   - Run the cold read of `coding-comms` on the overview (step 6 of "Long texts"), and on every notes file: one fresh reader for each group of files, who reads the overview, then the notes next to their hunks, and lists each note that fails the 15-second test.
 
 6. **Check and make the page.**
-   - Run `python3 -I EZ check DIR/ez-review.json`. Fix all missing notes.
+   - Run `python3 -I EZ check DIR/ez-review.json`. Fix all missing notes, and every note that it reports as hard to read (code names in the first sentence, sentences that chain code names, sentences over 30 words).
    - Run `python3 -I EZ render-multi DIR/ez-review.json DIR/review.html`.
    - Make a headless browser screenshot of the top of the page and of one hunk page (`pages-N/<n>.html`). Look at both. If you cannot, follow `visual-comms`: tell the user first, and ask for a way to look.
 
@@ -129,7 +129,7 @@ The reader of a note sees one hunk and did not see your work. The note must let 
 Write each note with the `coding-comms` skill: simple words, exact technical terms, short sentences, active voice. Then run the `sem-compress` skill on your notes as a set: remove what a note repeats from the diff, from the overview or from a different note.
 
 Shape of a hunk note:
-1. What the hunk changes, in one or two sentences. Name the thing first. If the change is clear only next to the old behavior, tell the old behavior ("Before, ...").
+1. What the hunk changes, in one or two sentences, as a plain action in the overview's words. The first sentence names no class, function or variable, unless it is the one thing the hunk adds, and then it says in the same sentence what that thing does. If the change is clear only next to the old behavior, tell the old behavior ("Before, ...").
 2. Why, in one sentence, only if the reader cannot see the reason in the diff.
 3. Then only the labels that apply, each as one short paragraph:
    - **Decide:** the reader must choose. Tell what occurs now, the options and your recommendation.
@@ -141,7 +141,8 @@ Rules:
 - Use one to three sentences for most hunks. Use eight sentences or fewer for a main hunk: a new file, a new function, a changed algorithm.
 - Do not use fixed headings, "none" entries, or a list of what you did not examine. If a point that you did not examine is important, write it under Check as one sentence.
 - In review mode, do not go through the lines one by one, and do not repeat the code: types, shapes, formulas, argument lists. Give a line number only if the reader must find one line.
-- If you use a name that the diff does not show, tell what it is in a few words.
+- Leave out every code name that the reader does not need. When you need one, say in a few words what it is, and use at most one per sentence. Never chain names: "`SdsaCoreSpec` and `SdsaIndexerSpec` are self-addressed through `SelfAddressed`" is unreadable; "Both SDSA caches compute their own write slots, because in block first vLLM's slots would point at the wrong pages" says the same.
+- Readability comes from cutting noise, not from adding explanation. A note rewritten for readability is no longer than before unless it adds a fact the reader needs.
 - Describe the code as it is now. Do not tell the history of your work or of this page. One exception: if the task gives a commit that the reader already reviewed, the note of a hunk that changed since then starts with one sentence, "**Changed since <commit>:**", that tells what changed and why.
 - Use only the markup that the page renders. The list is at the top of `ez_review.py`. A note's column is narrow: use a list, not a table.
 - Use the words of the word list in this brief, each with its one meaning.
