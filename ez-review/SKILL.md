@@ -167,7 +167,8 @@ Most hunks do not have an ask. Write an ask only for a probable bug, a real ques
 - Use 1 to 4 sentences. Or use one claim, a short list of evidence, and one question.
 - State facts that you examined as facts. Use one hedge or fewer, and only on the conclusion.
 - Do not use humble openers, for example "Am I missing..." or "If I read it right". Do not give compliments.
-- Name the code first. Put line numbers in parentheses, for example "`store_state` (L812)".
+- Name the code first. Put line numbers in parentheses, for example "`store_state` (L812)". The first sentence says what the lines that the comment is attached to do in the problem, so that the reader sees why the comment is there.
+- When a note or an ask cites the PR description, name its section.
 - Tell what goes wrong and when, then what to do instead. End with one question or one suggestion. An ask is for the author, who knows the code, so it may use code names.
 - A ```` ```suggestion ```` replaces exactly the lines from `start_line` to `line`. Set both, so that the link shows the lines to select on GitHub, and make the suggestion's text keep every line in that range that must stay.
 - Do not ask for an assert or a check for a condition that is always true. Ask for a comment that tells why the code is correct.
