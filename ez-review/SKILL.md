@@ -62,6 +62,7 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - When the user pastes a note or a draft and asks for a new version, write the new text in a later notes file, for example `notes-N/zz_manual/notes.json`. A later file replaces the same fields of an earlier file.
    - When the user points out a problem, fix every instance of its kind in the overview and in all the notes (`coding-comms`, step 6), then run the cold read again.
    - After a rewrite of the overview, run a pass over every notes file against it (one subagent for each file): remove what the overview now explains, correct what the rewrite changed, and report each claim of the overview that the code contradicts.
+   - After a rewrite of the notes, check each claim and each hunk link of the overview against the notes and the code: a rewrite that reads the code again finds the overview's errors (a wrong hunk number, a setup that a change does affect).
    - Before a finding says that something is not tested, read every test that could cover it, and say which kind of test misses what.
    - When another reviewer made a page or notes for the same PR, merge them: check each of its claims in the source, keep each finding, ask or wording that is better than yours, and drop what does not hold. Tell the user what you took and what you dropped, and why.
    - Make the page again, and show the new text to the user.

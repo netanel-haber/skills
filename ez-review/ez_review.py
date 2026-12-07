@@ -1408,8 +1408,9 @@ def readability_problems(text):
     a judgment word instead of a fact, and long sentences. A reference to a
     hunk ("`a.py` hunk #2") says where to look, so it does not count."""
     problems = []
-    text = re.sub(r"`[^`]+` hunk #\d+", "", " ".join(text.split()))
-    sentences = [t for t in re.split(r"(?<=[.!?])\s+(?=[A-Z*`(])", text) if t]
+    text = re.sub(r"`[^`]+` hunk #\d+", "", text)
+    lines = [" ".join(line.split()) for line in re.split(r"\n\s*(?:[-*]\s|\d+\.\s)?", text)]
+    sentences = [t for line in lines for t in re.split(r"(?<=[.!?])\s+(?=[A-Z*`(])", line) if t]
     if sentences and re.findall(r"`[^`]+`", sentences[0]):
         problems.append("first sentence names code instead of saying what happens")
     chained = [t for t in sentences if len(re.findall(r"`[^`]+`", t)) >= 3]
@@ -1422,7 +1423,7 @@ def readability_problems(text):
     judged = sorted({w.lower() for w in re.findall(r"\b(?:correctly|properly|simply|seamlessly)\b", text, re.I)})
     if judged:
         problems.append("judgment words instead of facts: " + ", ".join(judged))
-    long = [t for t in sentences if len(t.split()) > 30]
+    long = [t for t in sentences if len(re.sub(r"^\*\*[^*]+\*\*\s*", "", t).split()) > 30]
     if long:
         problems.append(f"{len(long)} sentence(s) over 30 words")
     return problems
