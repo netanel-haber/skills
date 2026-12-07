@@ -162,7 +162,7 @@ Before you write the output, check each note with the `coding-comms` checks: a t
 
 ### Draft comments ("ask")
 
-Most hunks do not have an ask. Write an ask only for a probable bug, a real question or a useful nit.
+Most hunks do not have an ask. A hunk with two separate comments has a list of asks. Write an ask only for a probable bug, a real question or a useful nit.
 
 - Respect the author's time: 1 to 4 sentences and at most about 70 words for each issue (`check` flags a longer one). Give evidence as pointers (a name and a line), not as a walk through the code; the author knows the code. Leave the full reasoning in the note.
 - State facts that you examined as facts. Use one hedge or fewer, and only on the conclusion.

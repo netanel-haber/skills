@@ -33,7 +33,8 @@ Notes files:
                                      "ask": {"priority": "should|question|nit", "title": "...",
                                              "text": "draft comment", "line": 123,
                                              "start_line": 120 (for a comment or suggestion on lines 120-123),
-                                             "posted_url": "set this when you post the draft"}}},
+                                             "posted_url": "set this when you post the draft"}
+                                             (or a list of such comments)}},
      "threads": {"<discussion id>": {"state": "open|addressed|answered", "why": "..."}}}
 
     A hunk id is "<new path>#<index>". The index starts at 0 in each file.
@@ -111,6 +112,12 @@ def parse_diff(text):
             h["hash"] = hashlib.sha1(raw.encode()).hexdigest()[:12]
             del h["o"], h["n"]
     return files
+
+
+def hunk_asks(entry):
+    """A hunk's draft comments: its "ask" is one comment, or a list of them."""
+    asks = entry.get("ask")
+    return [a for a in (asks if isinstance(asks, list) else [asks]) if isinstance(a, dict)]
 
 
 def cmd_split(args):
@@ -226,8 +233,8 @@ def cmd_carry(args):
         path = hid.rsplit("#", 1)[0]
         for k in ("summary", "note"):
             e[k] = _remap_refs(e.get(k), path, idmap)
-        if e.get("ask"):
-            e["ask"]["text"] = _remap_refs(e["ask"].get("text"), path, idmap)
+        for a in hunk_asks(e):
+            a["text"] = _remap_refs(a.get("text"), path, idmap)
     for path, e in out["files"].items():
         e["note"] = _remap_refs(e.get("note"), path, idmap)
     outp = pathlib.Path(args.out_dir)
@@ -292,14 +299,15 @@ def build_pr(cfg, out):
                     for pat, rep in subs.items():
                         if entry.get(k):
                             entry[k] = re.sub(pat, rep, entry[k])
-                        if k == "note" and (entry.get("ask") or {}).get("text"):
-                            entry["ask"]["text"] = re.sub(pat, rep, entry["ask"]["text"])
+                        for a in hunk_asks(entry) if k == "note" else []:
+                            if a.get("text"):
+                                a["text"] = re.sub(pat, rep, a["text"])
     anchors = {f["path"]: f["anchor"] for f in files}
     for hid, entry in notes["hunks"].items():  # an ask with "line" and no "link": link that line on GitHub
-        a = entry.get("ask")
-        if a and a.get("line") and not a.get("link") and cfg.get("url"):
-            lines = f'R{a["start_line"]}-R{a["line"]}' if a.get("start_line") else f'R{a["line"]}'
-            a["link"] = f'{cfg["url"]}/files#diff-{anchors.get(hid.rsplit("#", 1)[0], "")}{lines}'
+        for a in hunk_asks(entry):
+            if a.get("line") and not a.get("link") and cfg.get("url"):
+                lines = f'R{a["start_line"]}-R{a["line"]}' if a.get("start_line") else f'R{a["line"]}'
+                a["link"] = f'{cfg["url"]}/files#diff-{anchors.get(hid.rsplit("#", 1)[0], "")}{lines}'
     ids = {h["id"] for f in files for h in f["hunks"]}
     unknown = sorted(set(notes["hunks"]) - ids)
     missing = sorted(ids - set(notes["hunks"]))
@@ -986,16 +994,17 @@ function mountPR(D) {
       el.className = 'hunk' + (sev === 'important' || sev === 'question' ? ' flag' : '');
       el.id = hunkAnchor(f.path, +h.id.split('#').pop());  // the hunk's own number: hunks may be reordered
       el.dataset.g = g; el.dataset.pr = P; el._h = h; el._py = /\.pyi?$/.test(f.path);
-      if (isOpen(n.ask)) { el.dataset.askline = n.ask.line || ''; el.classList.add('hasask'); fel.classList.add('hasask'); ASKS.push({n, h, f, el}); }
+      const asks = [].concat(n.ask || []), open = asks.filter(isOpen);  // "ask" is one comment or a list
+      if (open.length) { el.dataset.askline = open[0].line || ''; el.classList.add('hasask'); fel.classList.add('hasask'); open.forEach(a => ASKS.push({a, h, f, el})); }
       if (n.change === 'changed' || n.change === 'new') { el.classList.add('chg'); fel.classList.add('chg'); CHG.push({n, h, f, el}); }
       if (n.prev && (n.change === 'unchanged' || n.change === 'moved')) el.dataset.prev = n.prev.id + '@' + n.prev.hash;
       el.dataset.id = h.id; el.dataset.hash = h.hash; el.dataset.trivial = n.trivial ? 1 : 0;
       const since = D.since ? ' since ' + esc(D.since) : '';
       el.innerHTML = `<div class="hbar"><input type="checkbox" class="hchk" title="viewed">${SINGLE || !D.pages_rel ? `<span class="hnum">#${g}</span>` : `<a class="hnum" href="${D.pages_rel}/${g}.html" title="open this hunk as its own page">#${g}</a>`}${n.change === 'changed' ? `<span class="chip chg" title="this hunk changed since the last review; the note was updated">changed${since}</span>` : n.change === 'new' ? `<span class="chip newh">new${since}</span>` : ''}
-          ${isOpen(n.ask) ? todoChip(n.ask.priority) : n.ask && n.ask.posted_url ? '<span class="chip st">posted</span>' : ''}${sev ? `<span class="chip ${sev}">${sev}</span>` : ''}${n.trivial ? '<span class="chip trivial">trivial</span>' : ''}
+          ${open.length ? open.map(a => todoChip(a.priority)).join('') : asks.some(a => a.posted_url) ? '<span class="chip st">posted</span>' : ''}${sev ? `<span class="chip ${sev}">${sev}</span>` : ''}${n.trivial ? '<span class="chip trivial">trivial</span>' : ''}
           <span class="hdr">${esc(n.summary ? n.summary : h.header)}</span>${ghHunk(f, h)}</div>
         <div class="diff"><div style="color:var(--muted);font-size:11px;padding:2px 6px" class="code">${esc(h.header)}</div><table></table></div>
-        <div class="side">${n.ask ? askBox(n.ask, f) : ''}${n.summary || n.note ? `<div class="sum">${esc(n.summary || '')}</div>${linkHunks(md(n.note), f)}` : '<span class="empty">no note</span>'}</div>`;
+        <div class="side">${asks.map(a => askBox(a, f)).join('')}${n.summary || n.note ? `<div class="sum">${esc(n.summary || '')}</div>${linkHunks(md(n.note), f)}` : '<span class="empty">no note</span>'}</div>`;
       paintDiff(el, hideWS);
       const chk = el.querySelector('.hchk');
       chk.addEventListener('click', e => e.stopPropagation());
@@ -1052,8 +1061,8 @@ function mountPR(D) {
     prAsks.forEach((a, i) => rows.push({p: a.priority, html: todo(a, '#' + IDP + 'prask' + i, a.title.startsWith('Reply on') ? 'thread reply' : 'PR conversation'),
       detail: `<div id="${IDP}prask${i}" class="praskitem">${askBox(a, null, true)}${a.why ? `<div class="loc">→ ${esc(a.why)}</div>` : ''}</div>`}));
     untriaged.forEach(p => rows.push({p: 'question', html: `${todoChip('question', 'read')} <b>Author replied on ${esc(p.where)}</b>${gh(p.url)} <span class="loc">${esc(p.text.slice(0, 60))}…</span>`}));
-    ASKS.forEach(({n, h, f, el}) => rows.push({p: n.ask.priority, html: todo(n.ask,
-      SINGLE ? GNUM[h.id] + '.html' : '#' + el.id, `${esc(base(f.path))}:${n.ask.line || firstLine(h)}`)}));
+    ASKS.forEach(({a, h, f, el}) => rows.push({p: a.priority, html: todo(a,
+      SINGLE ? GNUM[h.id] + '.html' : '#' + el.id, `${esc(base(f.path))}:${a.line || firstLine(h)}`)}));
     rows.sort((a, b) => PRI.indexOf(a.p) - PRI.indexOf(b.p));
     const tl = list => list.map(p => `<span title="${esc(p.text)}">${esc(p.where)}</span>${gh(p.url)}`).join(', ');
     const tabs = [];
@@ -1449,13 +1458,13 @@ def cmd_check(args):
         ids = [h["id"] for f in parse_diff(pathlib.Path(cfg["diff"]).read_text()) for h in f["hunks"]]
         missing = [i for i in ids if not notes["hunks"].get(i, {}).get("note")]
         extra = sorted(set(notes["hunks"]) - set(ids))
-        asks = [(i, h["ask"]) for i, h in notes["hunks"].items() if isinstance(h.get("ask"), dict)]
+        asks = [(i, a) for i, h in notes["hunks"].items() for a in hunk_asks(h)]
         print(f"#{cfg['prefix']}: {len(ids) - len(missing)}/{len(ids)} hunks with notes, "
               f"{len(asks)} draft comments" + (f", unknown ids: {extra}" if extra else ""))
         for i in missing:
             print("  missing", i)
         for i, a in asks:
-            words = len(a.get("text", "").split())
+            words = len(re.sub(r"```.*?```", "", a.get("text", ""), flags=re.S).split())  # code is not prose
             issues = max(1, len(re.findall(r"^- ", a.get("text", ""), re.M)))
             long = f"  TOO LONG: {words} words for {issues} issue(s), keep to {ASK_WORDS} each" if words > ASK_WORDS * issues else ""
             print(f"  {a.get('priority', '?'):8} {i}  {a.get('title', '')}{long}")
