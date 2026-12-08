@@ -23,7 +23,7 @@ Make the code smaller in substance, not in appearance. A change counts only if t
 
 ## What does not count
 
-- Shortening names, removing blank lines, braces or comments that carry meaning, joining statements onto one line, chaining unrelated declarations, dense ternary chains.
+- Shortening names, removing argument names, type annotations, blank lines, braces or comments that carry meaning, joining statements onto one line, chaining unrelated declarations, dense ternary chains.
 - Macros, code generators, metaprogramming, decorators or helper DSLs whose expansion is the same amount of code (or more, or harder to follow). Judge every abstraction by its expanded form: the preprocessed source, the generated code, the compiled or bundled output, the CSS after cascade.
 - Moving code to another file, package or config so the target looks smaller.
 - Trading clarity for brevity: tricks whose correctness needs a proof, parameters only one caller uses, coupling to another function's incidental behavior, extra runtime cost, extra stack or memory, new side effects.
@@ -42,7 +42,7 @@ The same applies to a long text, such as a review overview or a design doc: each
 
 1. Read the project's own guidance (README, AGENTS.md, CONTRIBUTING, style config) and the target in full before editing. Follow project rules where they are stricter than this skill.
 2. Establish a baseline: run the formatter, record line counts (and bytes, if size is the goal), and capture the current behavior with the strongest check below.
-3. Find the largest regions of repetition and wrapper layers first. Sort candidates by how much logic they remove, not how many lines.
+3. At every scale, largest first (repository, module, function), imagine the region written from scratch, knowing only what it must do. Whatever the real code has beyond the imagined one is a candidate: redundant, or a requirement the imagined one missed. Apply those that remove the most logic first.
 4. Make one simplification at a time. Each must be simpler in both source and expanded form.
 5. After each change: format, run the checks, compare behavior with the baseline. Any difference is a regression to fix or an intentional change to call out.
 6. If a failure might be environmental, reproduce it on the unmodified baseline before calling it a regression.
