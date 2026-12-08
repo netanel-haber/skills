@@ -7,6 +7,8 @@ SKILL.md, next to this file, is the Claude Code skill: how to do a full review, 
 Commands:
     python3 -I ez_review.py init --repo OWNER/NAME --prs 101 102 [--clone PATH] [--dir DIR]
         Get the PRs. Write the diffs, the chunk files, the order files and the config.
+        Run it again for new commits: it keeps the previous diff as diffs/N.old.diff, and the
+        config keys that it does not write.
     python3 -I ez_review.py brief [--mode review|explain]
         Show the instructions for note writers.
     python3 -I ez_review.py check DIR/ez-review.json
@@ -35,20 +37,30 @@ Notes files:
                                              "start_line": 120 (for a comment or suggestion on lines 120-123),
                                              "posted_url": "set this when you post the draft"}
                                              (or a list of such comments)}},
+     "pr_asks": [{"priority": "...", "title": "...", "text": "draft comment on the whole PR",
+                  "why": "...", "posted_url": "..."}],
+     "pr_asks_replace": [...] (replaces the pr_asks of earlier files; this file's pr_asks follow),
      "threads": {"12345" (the end of the thread's URL, #discussion_r12345):
-                 {"state": "open|addressed|answered", "why": "..."}}}
+                 {"state": "open|addressed|answered", "why": "...",
+                  "reply": "draft reply, in the To do list until reply_posted is true",
+                  "reply_posted": false, "priority": "should|question|nit" (of the reply)}}}
 
     A hunk id is "<new path>#<index>". The index starts at 0 in each file.
-    In a note, "#N" links to hunk N of the same file, and "other.py hunk #N" to hunk N of that
-    Python file. Notes can use Markdown: `code`, **bold**, *italic*, "- " lists, "1. " lists,
-    ``` code blocks, "| a | b |" tables, ```html blocks (figures) and "---" lines. Lists do not nest.
+    In a note, "#N" links to hunk N of the same file, and "path/to/other.py hunk #N" to hunk N of
+    that file; the name can leave out the folders if no other changed file has it.
+    Notes can use Markdown: `code`, **bold**, *italic*, "- " lists, "1. " lists, ``` code blocks,
+    "| a | b |" tables, ```html blocks (figures) and "---" lines. Lists do not nest.
 
 Config (ez-review.json). The init command writes it. Relative paths start at its folder.
     {"title": "...", "prs": [{"prefix": "101", "label": "#101 short name", "title": "...",
       "url": "https://github.com/OWNER/NAME/pull/101", "diff": "diffs/101.diff",
       "notes_dir": "notes-101", "order": "order-101.txt", "overview_file": "overview-101.md",
       "pages_dir": "pages-101", "git": {"repo": "PATH", "base": "SHA", "head": "REF"},
-      "default_tab": "overview|todo", "posted": "posted-101.json", "since": "COMMIT", "collapsed": false}]}
+      "default_tab": "overview|todo", "posted": "posted-101.json", "since": "COMMIT", "collapsed": false,
+      "subst": "subst.json" ({regex: replacement} for summaries, notes and draft comments),
+      "seed_viewed": "viewed.json" (a list of hunk ids to mark viewed, once),
+      "same_as": {"prefix": "100", "diff": "diffs/100.diff"} (the PR below in a stack: a hunk that
+                 equals one viewed there starts viewed)}]}
 
 Order file:
     Write one file path on each line, in reading order. Files that are not listed follow, in diff
@@ -131,11 +143,15 @@ def cmd_split(args):
 
 
 def load_notes(notes_dir):
-    """Merge every *.json under notes_dir; later files merge field by field."""
+    """Merge every *.json under notes_dir, in sorted path order."""
+    return merge_notes(json.loads(p.read_text()) for p in sorted(pathlib.Path(notes_dir).glob("**/*.json")))
+
+
+def merge_notes(docs):
+    """Merge parsed notes files in order; a later file replaces the same fields of an earlier one."""
     notes = {"files": {}, "hunks": {}, "threads": {}}
     pr_asks = []
-    for p in sorted(pathlib.Path(notes_dir).glob("**/*.json")):
-        d = json.loads(p.read_text())
+    for d in docs:
         for group in ("files", "hunks"):
             for key, entry in d.get(group, {}).items():
                 target = notes[group].setdefault(key, {})
@@ -144,13 +160,10 @@ def load_notes(notes_dir):
                         target[k].update(v)
                     else:
                         target[k] = v
-        notes["threads"].update(d.get("threads", {}))  # {discussion id: {"state", "why"}}
+        notes["threads"].update(d.get("threads", {}))
         if "pr_asks_replace" in d:  # a later file can replace the whole PR-level list
             pr_asks = list(d["pr_asks_replace"])
         pr_asks.extend(d.get("pr_asks", []))
-        for a in pr_asks:  # {"pr_ask_status": {title: status}}
-            if a.get("title") in d.get("pr_ask_status", {}):
-                a["status"] = d["pr_ask_status"][a["title"]]
     return notes, pr_asks
 
 
@@ -158,8 +171,8 @@ def _content(h):
     return [t + b for t, _, _, b in h["lines"]]
 
 
-def _remap_refs(text, own_path, idmap):
-    """Rewrite "#N" (own file) and "x.py hunk #N" (other file) to new hunk numbers."""
+def _remap_refs(text, own_path, idmap, paths):
+    """Rewrite "#N" (own file) and "other/file.ext hunk #N" (any file in paths) to new hunk numbers."""
     if not text:
         return text
     saved = []
@@ -168,14 +181,16 @@ def _remap_refs(text, own_path, idmap):
         saved.append(s)
         return f"\0{len(saved) - 1}\0"
 
-    def cross2(m):
-        name = m.group(1).rstrip("`")
-        tick = "`" if m.group(1).endswith("`") else ""
-        for (path, i), (_, j) in idmap.items():
-            if (path == name or path.endswith("/" + name)) and i == int(m.group(3)):
-                return keep(f"{name}{tick}{m.group(2)}#{j}")
-        return m.group(0)
-    text = re.sub(r"([\w./-]+\.py`?)(\s+hunks?\s+)#(\d{1,3})\b", cross2, text)
+    def cross(m):
+        name = m.group(1)
+        found = [p for p in paths if p == name] or [p for p in paths if p.endswith("/" + name)]
+        if not found:  # not a file of the diff: "#N" may still be a hunk of the note's own file
+            return m.group(0)
+        key = (found[0], int(m.group(3)))
+        if len(found) > 1 or key not in idmap:  # a name that fits several files, or a hunk that is gone
+            return keep(m.group(0))
+        return keep(f"{name}{m.group(2)}#{idmap[key][1]}")
+    text = re.sub(r"([\w./-]+)(`?\s+hunks?\s+)#(\d{1,3})\b", cross, text)
 
     def own(m):
         key = (own_path, int(m.group(2)))
@@ -232,14 +247,15 @@ def cmd_carry(args):
             out["hunks"][h["id"]] = entry
             counts[status] = counts.get(status, 0) + 1
     # renumber hunk references in carried text
+    paths = [f["path"] for f in new]
     for hid, e in out["hunks"].items():
         path = hid.rsplit("#", 1)[0]
         for k in ("summary", "note"):
-            e[k] = _remap_refs(e.get(k), path, idmap)
+            e[k] = _remap_refs(e.get(k), path, idmap, paths)
         for a in hunk_asks(e):
-            a["text"] = _remap_refs(a.get("text"), path, idmap)
+            a["text"] = _remap_refs(a.get("text"), path, idmap, paths)
     for path, e in out["files"].items():
-        e["note"] = _remap_refs(e.get("note"), path, idmap)
+        e["note"] = _remap_refs(e.get("note"), path, idmap, paths)
     outp = pathlib.Path(args.out_dir)
     outp.mkdir(parents=True, exist_ok=True)
     (outp / "carried.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
@@ -444,7 +460,6 @@ main{padding:8px 12px;min-width:0}
 .panel[data-tab=""] .tabs{border-bottom:0;padding-bottom:3px}
 .panel .tab{border:1px solid transparent;border-bottom:0;border-radius:5px 5px 0 0;background:none;padding:3px 10px;font-size:12.5px;color:var(--muted)}
 .panel .tab b{margin-left:3px;color:var(--fg)} .panel .tab.on{background:var(--bg);border-color:var(--line);color:var(--fg);margin-bottom:-1px}
-.panel .tabhint{margin-left:auto;font-size:11px}
 .panel .pane{padding:6px 12px;background:var(--bg);border-radius:0 0 5px 5px;line-height:1.45;overflow-wrap:anywhere}
 .panel .pane ol{margin:2px 0 4px;padding-left:22px} .panel .pane li{margin:3px 0} .panel a{color:var(--info);text-decoration:none} .panel .loc{color:var(--muted);font-size:12px}
 .todolist .praskitem{margin:4px 0 8px}
@@ -653,7 +668,7 @@ const xfer = (() => {
   const dialog = (text, pasting) => {
     let d = document.getElementById('xfer');
     if (!d) { d = document.createElement('dialog'); d.id = 'xfer'; document.body.appendChild(d); }
-    d.innerHTML = `<b>${pasting ? 'Paste the review state copied in the other browser' : 'Copy this text, then paste it in the other browser'}</b>
+    d.innerHTML = `<b>${pasting ? 'Review state copied in another browser' : 'Review state of this browser'}</b>
       <textarea spellcheck="false"></textarea><div class="loc err"></div>
       <div class="row"><button class="cancel">${pasting ? 'Cancel' : 'Close'}</button>${pasting ? '<button class="ok">Replace and reload</button>' : ''}</div>`;
     const ta = d.querySelector('textarea'); ta.value = text;
@@ -673,7 +688,7 @@ const xfer = (() => {
   return {
     copy() {
       const t = dump();
-      if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Review state copied. In the other browser, click Paste review state.'), () => dialog(t, false));
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Review state copied'), () => dialog(t, false));
       else dialog(t, false);
     },
     paste() { dialog('', true); },
@@ -859,7 +874,7 @@ function mountPR(D) {
     (D.seed_viewed || []).forEach(k => { if (!seeded[k]) { state[k] = 1; seeded[k] = 1; } });
     save(); store.set(KEY + ':seeded', seeded);
   }
-  // "#N" in a note -> hunk N of the same file; "foo.py hunk #N" -> hunk N of foo.py (this PR)
+  // "#N" in a note -> hunk N of the same file; "foo.md hunk #N" -> hunk N of foo.md (this PR)
   const GNUM = D.gmap;
   const PATHS = [...new Set(Object.keys(GNUM).map(k => k.replace(/#\d+$/, '')))];
   const hunkAnchor = (path, k) => IDP + 'h-' + (path + '#' + k).replace(/[^A-Za-z0-9]/g, '_');
@@ -867,10 +882,13 @@ function mountPR(D) {
   function linkHunks(html, f) {
     const saved = [];
     const keep = s => { saved.push(s); return '\u0000' + (saved.length - 1) + '\u0000'; };
-    html = html.replace(/(<code>)?([\w./-]+\.py)(<\/code>)?(\s+hunks?\s+)#(\d{1,3})\b/g, (m, c1, name, c2, mid, num) => {
-      const gp = PATHS.find(x => x === name || x.endsWith('/' + name));
-      if (!gp || !((gp + '#' + num) in GNUM)) return m;
-      return keep(`${c1 || ''}${name}${c2 || ''}${mid}<a class="hlink" href="${hunkHref(gp, +num)}">#${GNUM[gp + '#' + num]}</a>`);
+    // "other/file.ext hunk #N": the file is the exact path, or the one path in the diff that ends with the name
+    html = html.replace(/(<code>)?([\w./-]+)(<\/code>)?(\s+hunks?\s+)#(\d{1,3})\b/g, (m, c1, name, c2, mid, num) => {
+      const found = PATHS.includes(name) ? [name] : PATHS.filter(x => x.endsWith('/' + name));
+      if (!found.length) return m;  // not a file of the diff: "#N" may still be a hunk of this file
+      const k = found[0] + '#' + num;
+      if (found.length > 1 || !(k in GNUM)) return keep(m);  // a name that fits several files, or no such hunk
+      return keep(`${c1 || ''}${name}${c2 || ''}${mid}<a class="hlink" href="${hunkHref(found[0], +num)}">#${GNUM[k]}</a>`);
     });
     if (f) html = html.replace(/(^|[^\w&\/])#(\d{1,3})\b/g, (m, pre, num) =>
       (f.path + '#' + num) in GNUM ? `${pre}<a class="hlink" href="${hunkHref(f.path, +num)}">#${GNUM[f.path + '#' + num]}</a>` : m);
@@ -914,7 +932,7 @@ function mountPR(D) {
   sec.querySelectorAll('.seg input').forEach(c => c.addEventListener('change', () => {
     FILTERS.forEach(f => sec.classList.remove(f)); if (c.value) sec.classList.add(c.value);
   }));
-  let hideWS = !!store.get('review:hidews:' + P, store.get('review:hidews', false));
+  let hideWS = !!store.get('review:hidews:' + P, false);
   sec.querySelector('.hidews').checked = hideWS;
   sec.querySelector('.hidews').addEventListener('change', e => {
     hideWS = e.target.checked; store.set('review:hidews:' + P, hideWS);
@@ -1063,13 +1081,13 @@ function mountPR(D) {
       const nDone = POSTED.filter(p => st(p) === 'addressed').length;
       const stChip = s => !s ? '' : s.state === 'addressed' ? '<span class="chip done">addressed</span> '
         : s.state === 'answered' ? '<span class="chip done">answered</span> ' : '<span class="chip st">open</span> ';
-      tabs.push(['posted', `Posted <b>${POSTED.length}</b>`, (nDone ? `<p class="loc">${nDone} addressed. Only the author or a maintainer can resolve them.</p>` : '') + `<ol>${POSTED.map(p =>
+      tabs.push(['posted', `Posted <b>${POSTED.length}</b>`, (nDone ? `<p class="loc">${nDone} addressed, for the author to resolve</p>` : '') + `<ol>${POSTED.map(p =>
         `<li>${stChip(p.status)}${esc(p.where)}${gh(p.url)} — ${esc(p.text)}${p.replies ? ` <span class="loc">(+${p.replies} ${p.replies > 1 ? 'replies' : 'reply'})</span>` : ''}${p.author_replied ? ' <span class="chip important">author replied</span>' : ''}${p.status && p.status.why ? `<div class="loc">→ ${esc(p.status.why)}</div>` : ''}</li>`).join('')}</ol>`]);
     }
     if (rows.length) sec.querySelector('.prtodo').innerHTML = `<button class="todochip" title="show the To do list">${todoChip('should', rows.length + ' to do')}</button>`;
     if (!tabs.length) panel.remove();
     else {
-      panel.innerHTML = `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab" data-tab="${k}">${l}</button>`).join('')}<span class="tabhint loc">click the open tab to close it</span></div>`
+      panel.innerHTML = `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab" data-tab="${k}">${l}</button>`).join('')}</div>`
         + tabs.map(([k, , h]) => `<div class="pane" data-pane="${k}" hidden>${h}</div>`).join('');
       const TABKEY = 'review:tab:' + P, keys = tabs.map(t => t[0]);
       setTab = (k, remember = true) => {
@@ -1150,10 +1168,7 @@ if (!SINGLE) nav.insertAdjacentHTML('beforeend', '<div class="legend"><span clas
 ROOT.prs.forEach(mountPR);
 
 const openPRs = () => PRLIST.filter(p => !p.isCollapsed());
-{ // file list shown or hidden, remembered separately from the viewed state
-  const old = ROOT.prs[0] && store.get('review:' + ROOT.prs[0].title + ':nonav', null);
-  if (store.get('review:nonav', old === '1' || old === 1 || old === true)) document.body.classList.add('nonav');
-}
+if (store.get('review:nonav', false)) document.body.classList.add('nonav');  // the file list was hidden
 // show a hunk even if a filter of its PR would hide it
 function clearFilters(sec) {
   FILTERS.forEach(f => sec.classList.remove(f));
@@ -1283,8 +1298,8 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (a.dataset.text && navigator.clipboard) navigator.clipboard.writeText(a.dataset.text).then(() => {
     a.textContent = '✓ copied'; setTimeout(() => a.textContent = '↗', 1500);
-    toast('Draft copied to clipboard. On GitHub, click + on the line and paste.');
-  }, () => toast('Could not copy the draft. Use "copy comment".'));
+    toast('Draft copied');
+  }, () => toast('Draft not copied: no clipboard access'));
   const w = window.open(a.href, 'gh');
   if (w) w.focus();
 });
@@ -1341,6 +1356,8 @@ def cmd_init(args):
     """Fetch PRs with `gh`, find stacks, and write diffs, chunks, order stubs and the config."""
     out = pathlib.Path(args.dir).resolve()
     (out / "diffs").mkdir(parents=True, exist_ok=True)
+    conf = out / "ez-review.json"
+    old = {c["prefix"]: c for c in json.loads(conf.read_text())["prs"]} if conf.exists() else {}
     clone = pathlib.Path(args.clone).resolve() if args.clone else None
     fields = "number,title,url,baseRefName,headRefOid,author"
     prs, prev_head = [], None
@@ -1360,15 +1377,20 @@ def cmd_init(args):
                 ["git", "merge-base", "--is-ancestor", prev_head, ref], cwd=clone).returncode == 0
             base = prev_head if stacked else _run(
                 "git", "merge-base", ref, f"origin/{meta['baseRefName']}", cwd=clone).strip()
-            (out / cfg["diff"]).write_text(_run("git", "diff", base, ref, cwd=clone))
+            text = _run("git", "diff", base, ref, cwd=clone)
             cfg["git"] = {"repo": str(clone), "base": base, "head": ref}
             own = _run("git", "rev-list", "--count", f"{base}..{ref}", cwd=clone).strip()
             print(f"#{n}: {own} own commits" + (f", stacked on {prev_head}" if stacked else ""))
             prev_head = ref
         else:  # without a clone a stacked PR shows its whole diff against its base branch
-            (out / cfg["diff"]).write_text(_run("gh", "pr", "diff", str(n), "-R", args.repo))
+            text = _run("gh", "pr", "diff", str(n), "-R", args.repo)
             print(f"#{n}: full diff against {meta['baseRefName']} (pass --clone to show only this PR's own commits)")
-        files = parse_diff((out / cfg["diff"]).read_text())
+        diff = out / cfg["diff"]
+        if diff.exists() and diff.read_text() != text:  # `carry` needs the diff that the notes describe
+            diff.replace(out / f"diffs/{n}.old.diff")
+            print(f"#{n}: the previous diff is now diffs/{n}.old.diff")
+        diff.write_text(text)
+        files = parse_diff(text)
         order = out / cfg["order"]
         if not order.exists():  # tests last; edit the file into a reading order
             key = lambda f: (bool(re.search(r"(^|/)tests?/|test_", f["path"])), f["path"])
@@ -1376,8 +1398,8 @@ def cmd_init(args):
         (out / cfg["notes_dir"]).mkdir(exist_ok=True)
         split_to(files, out / f"chunks-{n}")
         print(f"   {len(files)} files, {sum(len(f['hunks']) for f in files)} hunks -> chunks-{n}/")
-        prs.append(cfg)
-    conf = out / "ez-review.json"
+        # keep the keys that init does not write (since, posted, ...); git describes the new diff
+        prs.append({**{k: v for k, v in old.get(str(n), {}).items() if k != "git"}, **cfg})
     title = args.title or f"{args.repo}: " + ", ".join(f"#{n}" for n in args.prs)
     conf.write_text(json.dumps({"title": title, "prs": prs}, indent=1, ensure_ascii=False))
     print(f"wrote {conf}\nnext: write notes (see `brief`), then `check` and `render-multi`")
@@ -1429,13 +1451,14 @@ def cmd_check(args):
     """Report notes coverage and draft comments for every PR in a config."""
     bad = 0
     for cfg in load_config(args.config)["prs"]:
+        docs = []
         for p in sorted(pathlib.Path(cfg["notes_dir"]).glob("**/*.json")):
             try:
-                json.loads(p.read_text())
-            except ValueError as e:
+                docs.append(json.loads(p.read_text()))
+            except ValueError as e:  # report it, and check the rest of the notes without it
                 print(f"  BAD JSON {p}: {e}")
                 bad += 1
-        notes, _ = load_notes(cfg["notes_dir"])
+        notes, _ = merge_notes(docs)
         ids = [h["id"] for f in parse_diff(pathlib.Path(cfg["diff"]).read_text()) for h in f["hunks"]]
         missing = [i for i in ids if not notes["hunks"].get(i, {}).get("note")]
         extra = sorted(set(notes["hunks"]) - set(ids))

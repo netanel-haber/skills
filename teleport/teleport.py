@@ -93,10 +93,10 @@ def sh(cmd, timeout=None, **kw):
         return subprocess.CompletedProcess(cmd, 127, "", str(e))
 
 
-def version_of(path, flag="--version"):
+def version_of(path):
     """PATH's version line, and its numbers, such as (2, 1, 319)."""
     env = dict(os.environ, PATH=os.path.dirname(path) + os.pathsep + os.environ.get("PATH", ""))
-    r = sh([path, flag], timeout=30, env=env)
+    r = sh([path, "--version"], timeout=30, env=env)
     line = next((x.strip() for x in (r.stdout + r.stderr).splitlines() if re.search(r"\d+\.\d+", x)), None)
     m = re.search(r"\d+(?:\.\d+)+", line or "")
     return line, tuple(int(x) for x in m.group(0).split(".")) if m else ()
@@ -132,11 +132,11 @@ def find_tmux():
 def in_window(cmd, timeout=30):
     """Run CMD in the shell of a new, throwaway tmux window, where the resume line will run. Returns its
     output, or None if there is no tmux or CMD does not finish in time."""
-    tmux = find_tmux()
-    tmp, sess = Path(tempfile.mkdtemp()), f"teleport-{os.getpid()}-{secrets.token_hex(2)}"
-    out = tmp / "out"
+    tmux, sess = find_tmux(), f"teleport-{os.getpid()}-{secrets.token_hex(2)}"
     if not tmux or sh([tmux, "new-session", "-d", "-s", sess]).returncode:
         return None
+    tmp = Path(tempfile.mkdtemp())
+    out = tmp / "out"
     keys = f"{{ {cmd} ; }} </dev/null >{out}.part 2>&1; mv {out}.part {out}; exit"
     sh([tmux, "send-keys", "-t", f"={sess}:", "-l", keys])
     sh([tmux, "send-keys", "-t", f"={sess}:", "Enter"])
@@ -154,7 +154,7 @@ def find_program(name):
     window finds the same one."""
     lookup = f"command -v {shlex.quote(name)}"
     paths = []
-    for shell in {os.environ.get("SHELL") or "/bin/sh", "/bin/bash"}:
+    for shell in dict.fromkeys([os.environ.get("SHELL") or "/bin/sh", "/bin/bash"]):
         for flags in ("-lc", "-lic"):
             paths += sh([shell, flags, lookup], timeout=30).stdout.split()
     paths += [p for d in BIN_DIRS for p in glob.glob(os.path.expanduser(d) + "/" + name)]
@@ -162,9 +162,7 @@ def find_program(name):
     found = []
     for p in dict.fromkeys(x for x in paths if x.startswith("/") and os.access(x, os.X_OK)):
         in_win = bool(window) and os.path.realpath(window) == os.path.realpath(p)
-        found.append(
-            {"path": p, "version": version_of(p, "-V" if name == "tmux" else "--version")[0], "in_window": in_win}
-        )
+        found.append({"path": p, "version": version_of(p)[0], "in_window": in_win})
     return found
 
 
@@ -257,8 +255,7 @@ def place(src, dst, keep, notes):
 def open_window(sess, name, d):
     """A detached tmux window in D. A window of an earlier send that sits at a shell prompt is replaced."""
     tmux = find_tmux()
-    has = sh([tmux, "has-session", "-t", f"={sess}"]).returncode == 0
-    names = sh([tmux, "list-windows", "-t", f"={sess}", "-F", "#W"]).stdout.split() if has else []
+    names = sh([tmux, "list-windows", "-t", f"={sess}", "-F", "#W"]).stdout.split()  # empty if no such session
     if name in names:
         cmd = sh([tmux, "display-message", "-p", "-t", f"={sess}:{name}", "#{pane_current_command}"]).stdout.strip()
         if cmd in SHELLS:
@@ -267,6 +264,8 @@ def open_window(sess, name, d):
     base, i = name, 2
     while name in names:
         name, i = f"{base}-{i}", i + 1
+    # Checked after the kill: killing the session's only window also ends the session.
+    has = sh([tmux, "has-session", "-t", f"={sess}"]).returncode == 0
     where = ["new-window", "-d", "-t", f"={sess}:"] if has else ["new-session", "-d", "-s", sess]
     r = sh([tmux, *where, "-n", name, "-c", d])
     if r.returncode:
