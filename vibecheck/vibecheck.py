@@ -2,24 +2,29 @@
 # /// script
 # requires-python = ">=3.9"
 # ///
-"""vibecheck: is anything of this agent session stuck? Prints one line per finding; silent when all is well.
+"""vibecheck: watches an agent session for stuck processes, servers that stop answering and logs that stop growing.
+Prints one line per finding, and nothing when all is well.
 
     vibecheck.py once  [options]   one check; exit 1 if it found anything
-    vibecheck.py watch [options]   a check every --every seconds, forever; each finding once (run it in the background,
-                                   or as the agent's monitor, where each line it prints becomes a notification)
+    vibecheck.py watch [options]   a check every --every seconds, forever, printing each finding once. Run it in the
+                                   background, or as the agent's monitor, which turns each line it prints into a
+                                   notification.
 
 What it finds:
-  STUCK  a process of the session that ran past its deadline plus --grace (the timeout itself failed: `timeout`
-         without -k, a child that ignores TERM); or, with no deadline at all, one that ran past --limit. Its deadline is
-         the N of the nearest `timeout N` process at or above it; a process with none above it (a tool call's shell) is
-         waiting for the `timeout` processes below it, and has the longest of their deadlines. Only the topmost stuck
-         process of a tree is reported. For a tool call, that is the agent's shell, whose command line says what it ran.
-  DOWN   a --url that gave an error or no answer in 5 seconds (and UP when it answers again).
-  QUIET  a --quiet PATH=SECONDS file (a job's log) that has not grown for SECONDS (and LIVE when it grows again).
+  STUCK  a process that runs past its timeout plus --grace, or that has no timeout and runs past --limit. Its timeout
+         is the N of the nearest `timeout N` process: itself, else its nearest ancestor, else the longest one below
+         it, since a tool call's shell that runs `timeout 60 make` waits for that `timeout`. A process runs past its
+         timeout when the timeout fails, as when `timeout` has no -k and its child ignores TERM. A stuck process whose
+         parent is also stuck is not reported, so for a tool call the line shows the agent's shell, whose command line
+         says what it ran.
+  DOWN   a --url that gives an error or no answer in 5 seconds (and UP when it answers again).
+  QUIET  a --quiet PATH=SECONDS file, such as a job's log, that has not grown for SECONDS or does not exist (and LIVE
+         when it grows again).
 
-The session: every process under the agent's process, or under --root PID. The agent's process is the nearest ancestor
-of this script whose program name matches --agent (a regex: claude or codex). Not the watcher itself and its
-ancestors, and not what --allow names (servers and helpers that are meant to live: MCP servers, language servers).
+It checks the processes under the agent's process, or under --root PID. The agent's process is the nearest ancestor of
+this script whose program name matches --agent: claude or codex by default. It skips itself, its ancestors and its
+children, and the command lines that --allow matches: servers and helpers that are meant to live long, such as MCP
+servers and language servers.
 """
 
 import argparse
@@ -31,11 +36,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-AGENT = r"claude|codex"
-ALLOW = r"mcp|language[-_]server|lsp\b|vibecheck"
-# A `timeout` process's command line: `timeout [options] N[smhd] command`. -k and -s take a value.
+# A `timeout` process's command line: `[dir/]timeout [options] N[smhd] command`. -k and -s take a value.
 TIMEOUT = re.compile(
-    r"^\S*timeout\s+(?:-[ks]\s+\S+\s+|-\S+\s+)*(\d+(?:\.\d+)?)([smhd]?)\s"
+    r"^(?:\S*/)?timeout\s+(?:-[ks]\s+\S+\s+|-\S+\s+)*(\d+(?:\.\d+)?)([smhd]?)\s"
 )
 UNIT = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 
@@ -50,7 +53,8 @@ def processes() -> Procs:
         text=True,
         timeout=10,
     )
-    # ps can show a process that has just started with a negative age, wrapped to a huge one: no age is over the uptime.
+    # ps can show a process that has just started with a negative age, wrapped to a huge one. No real age is over the
+    # uptime, so such an age counts as 0.
     uptime = Path("/proc/uptime")
     longest = float(uptime.read_text().split()[0]) if uptime.exists() else float("inf")
     procs = {}
@@ -91,12 +95,8 @@ def program(args: str) -> str:
 
 
 def limit_of(pid: int, procs: Procs):
-    """The seconds of pid's command line if it is a `timeout` process, else None."""
-    m = (
-        TIMEOUT.match(procs[pid][2] + " ")
-        if program(procs[pid][2]) == "timeout"
-        else None
-    )
+    """N in seconds if pid runs `timeout N`, else None."""
+    m = TIMEOUT.match(procs[pid][2] + " ")
     return float(m[1]) * UNIT[m[2]] if m else None
 
 
@@ -117,22 +117,25 @@ def shown(args: str, width: int = 160) -> str:
 
 
 def stuck(root: int, procs: Procs, me: int, opts) -> list:
-    """(pid, line) of each topmost stuck process under root."""
+    """(pid, line) of each stuck process under root whose parent is not stuck."""
     skip = {me, *ancestors(me, procs)}
     allow = re.compile(opts.allow)
     over = {}
     for pid, (_, secs, args) in procs.items():
-        mine = me in ancestors(pid, procs)  # the watchdog's own ps
-        if pid in skip or mine or root not in ancestors(pid, procs) or allow.search(args):
+        above = ancestors(pid, procs)
+        # me in above: this script's own ps.
+        if root not in above or pid in skip or me in above or allow.search(args):
             continue
         limit = deadline(pid, procs)
-        if secs > (limit + opts.grace if limit is not None else opts.limit):
-            why = (
-                f"past its timeout of {limit:g}s"
-                if limit is not None
-                else f"with no deadline, past {opts.limit}s"
+        if limit is None:
+            bound, why = opts.limit, f"with no timeout, past {opts.limit}s"
+        else:
+            bound, why = limit + opts.grace, f"past its timeout of {limit:g}s"
+        if secs > bound:
+            over[pid] = (
+                f"STUCK pid {pid}, running {secs}s, {why}: {shown(args)}"
+                "  -> kill it, or find what it waits on"
             )
-            over[pid] = f"STUCK pid {pid}, running {secs}s, {why}: {shown(args)}"
     return [(pid, line) for pid, line in over.items() if procs[pid][0] not in over]
 
 
@@ -145,7 +148,8 @@ def answers(url: str) -> bool:
 
 
 def check(opts, state: dict) -> list:
-    """The lines to print now: new findings, and things that recovered. state: what was reported, across checks."""
+    """The lines to print now: new findings, and things that recovered. state, kept across checks: for each stuck pid,
+    --url and --quiet path, whether its last line reported a problem."""
     procs, me = processes(), os.getpid()
     root = opts.root or next(
         (
@@ -161,16 +165,16 @@ def check(opts, state: dict) -> list:
         ]
     lines = []
     for pid, line in stuck(root, procs, me, opts):
-        if pid not in state.setdefault("stuck", set()):
-            state["stuck"].add(pid)
-            lines.append(line + "  -> kill it, or find what it waits on")
+        if pid not in state:
+            state[pid] = True
+            lines.append(line)
     for url in opts.url:
-        up = answers(url)
-        if up == state.get(url, True):
+        down = not answers(url)
+        if down == state.get(url, False):
             continue
-        state[url] = up
+        state[url] = down
         lines.append(
-            f"UP {url} answers again" if up else f"DOWN {url} gave an error or no answer in 5s"
+            f"DOWN {url} gave an error or no answer in 5s" if down else f"UP {url} answers again"
         )
     for spec in opts.quiet:
         path, _, secs = spec.rpartition("=")
@@ -199,32 +203,34 @@ def main() -> int:
         "--every",
         type=float,
         default=60,
-        help="seconds between checks in watch mode (60)",
+        help="seconds between checks in watch mode (%(default)s)",
     )
     parser.add_argument(
         "--limit",
         type=int,
         default=120,
-        help="seconds a process with no deadline may run (120)",
+        help="seconds a process with no timeout may run (%(default)s)",
     )
     parser.add_argument(
         "--grace",
         type=int,
         default=30,
-        help="seconds past its timeout before a process is stuck (30)",
+        help="seconds past its timeout before a process is stuck (%(default)s)",
     )
     parser.add_argument(
-        "--agent", default=AGENT, help=f"regex of the agent's program name ({AGENT})"
+        "--agent",
+        default=r"claude|codex",
+        help="regex of the agent's program name (%(default)s)",
     )
     parser.add_argument(
         "--root",
         type=int,
-        help="the session's root pid, instead of the agent's process",
+        help="check the processes under this pid, not under the agent's process",
     )
     parser.add_argument(
         "--allow",
-        default=ALLOW,
-        help=f"regex of command lines that may live long ({ALLOW})",
+        default=r"mcp|language[-_]server|lsp\b|vibecheck",
+        help="regex of command lines that may live long (%(default)s)",
     )
     parser.add_argument(
         "--url", action="append", default=[], help="a URL that must answer (repeatable)"

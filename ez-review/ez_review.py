@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""E-Z-Review: make one HTML review page for GitHub PRs, with a note next to each diff hunk.
-
-This file makes the page. The HTML, CSS and JavaScript of the page are in this file.
-SKILL.md next to this file is the Claude Code skill. It tells Claude Code how to do a full review.
-Its section "Brief for note writers" tells the agents how to write notes.
+"""E-Z-Review: turn the diff of one or more GitHub PRs and a folder of JSON notes into one HTML
+page that shows each diff hunk next to its note. The page's HTML, CSS and JavaScript are in this file.
+SKILL.md, next to this file, is the Claude Code skill: how to do a full review, and in its section
+"Brief for note writers", how to write the notes.
 
 Commands:
     python3 -I ez_review.py init --repo OWNER/NAME --prs 101 102 [--clone PATH] [--dir DIR]
@@ -11,7 +10,8 @@ Commands:
     python3 -I ez_review.py brief [--mode review|explain]
         Show the instructions for note writers.
     python3 -I ez_review.py check DIR/ez-review.json
-        Find hunks that have no note, and files that are not valid JSON.
+        List hunks without a note, notes that may be hard to read and draft comments that are too
+        long. Exit with 1 if a hunk has no note or a notes file is not valid JSON.
     python3 -I ez_review.py render-multi DIR/ez-review.json DIR/review.html
         Make the page.
     python3 -I ez_review.py posted OWNER/NAME PR USER OUT.json
@@ -24,8 +24,8 @@ Commands:
         Copy the notes to a new version of the same PR.
 
 Notes files:
-    A PR has a notes folder. The tool reads all *.json files in it, in sorted path order.
-    A later file replaces the same fields of an earlier file.
+    A PR has a notes folder. The tool reads every *.json file in it and in its subfolders, in
+    sorted path order. A later file replaces the same fields of an earlier file.
 
     {"files": {"path/to/file.py": {"summary": "...", "note": "..."}},
      "hunks": {"path/to/file.py#3": {"severity": "important|question|nit|pre-existing|info",
@@ -35,11 +35,12 @@ Notes files:
                                              "start_line": 120 (for a comment or suggestion on lines 120-123),
                                              "posted_url": "set this when you post the draft"}
                                              (or a list of such comments)}},
-     "threads": {"<discussion id>": {"state": "open|addressed|answered", "why": "..."}}}
+     "threads": {"12345" (the end of the thread's URL, #discussion_r12345):
+                 {"state": "open|addressed|answered", "why": "..."}}}
 
     A hunk id is "<new path>#<index>". The index starts at 0 in each file.
-    In a note, "#N" links to hunk N of the same file. "other.py hunk #N" links to hunk N of a
-    different file. Notes can use Markdown: `code`, **bold**, *italic*, "- " lists, "1. " lists,
+    In a note, "#N" links to hunk N of the same file, and "other.py hunk #N" to hunk N of that
+    Python file. Notes can use Markdown: `code`, **bold**, *italic*, "- " lists, "1. " lists,
     ``` code blocks, "| a | b |" tables, ```html blocks (figures) and "---" lines. Lists do not nest.
 
 Config (ez-review.json). The init command writes it. Relative paths start at its folder.
@@ -47,12 +48,14 @@ Config (ez-review.json). The init command writes it. Relative paths start at its
       "url": "https://github.com/OWNER/NAME/pull/101", "diff": "diffs/101.diff",
       "notes_dir": "notes-101", "order": "order-101.txt", "overview_file": "overview-101.md",
       "pages_dir": "pages-101", "git": {"repo": "PATH", "base": "SHA", "head": "REF"},
-      "default_tab": "overview|todo", "posted": "posted-101.json", "collapsed": false}]}
+      "default_tab": "overview|todo", "posted": "posted-101.json", "since": "COMMIT", "collapsed": false}]}
 
 Order file:
-    Write one file path on each line, in reading order.
+    Write one file path on each line, in reading order. Files that are not listed follow, in diff
+    order.
     A line "# 1. Section title" starts a section.
-    An indented line "hunks: 3 0 1" after a path sets the order of the hunks in that file.
+    An indented line "hunks: 3 0 1" after a path sets the order of the hunks in that file;
+    the hunks that it does not list follow, in diff order.
 """
 
 import argparse
@@ -108,7 +111,7 @@ def parse_diff(text):
     for f in files:
         for i, h in enumerate(f["hunks"]):
             h["id"] = f"{f['path']}#{i}"
-            raw = h["header"] + "\n" + "\n".join(t + b for t, _, _, b in h["lines"])
+            raw = h["header"] + "\n" + "\n".join(_content(h))
             h["hash"] = hashlib.sha1(raw.encode()).hexdigest()[:12]
             del h["o"], h["n"]
     return files
@@ -241,19 +244,15 @@ def cmd_carry(args):
     outp.mkdir(parents=True, exist_ok=True)
     (outp / "carried.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
     print(counts, file=sys.stderr)
-    for f in new:
-        for j, h in enumerate(f["hunks"]):
-            st = out["hunks"][h["id"]]["change"]
-            if st in ("changed", "new"):
-                prev = out["hunks"][h["id"]].get("prev", {}).get("id", "-")
-                print(f"{st:8} {h['id']}  (was {prev})")
+    for hid, e in out["hunks"].items():
+        if e["change"] in ("changed", "new"):
+            print(f"{e['change']:8} {hid}  (was {e.get('prev', {}).get('id', '-')})")
 
 
 def add_ws_views(files, repo, base, head):
     """Give each hunk "ws": its lines as `git diff -w` aligns them (whitespace-only changes
     become context), cut to the hunk's old and new line ranges. Without git, the page
     falls back to a per-hunk approximation."""
-    import subprocess
     git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout
     for f in files:
         full = parse_diff(git("diff", "-w", "-U999999", base, head, "--", f["path"]))
@@ -288,20 +287,14 @@ def build_pr(cfg, out):
                     h["same_as"] = [cfg["same_as"]["prefix"], k]
     if cfg.get("git"):  # {"repo", "base", "head"}: exact `git diff -w` view for "hide whitespace"
         add_ws_views(files, cfg["git"]["repo"], cfg["git"]["base"], cfg["git"]["head"])
-    # Files load in sorted path order; a later file's entry is merged into an
-    # earlier one field by field, so an overrides file only needs the changed fields.
     notes, pr_asks = load_notes(cfg["notes_dir"])
-    if cfg.get("subst"):  # {regex: replacement}, applied to every summary/note
+    if cfg.get("subst"):  # {regex: replacement}, applied to every summary, note and draft comment
         subs = json.loads(pathlib.Path(cfg["subst"]).read_text())
-        for group in (notes["files"], notes["hunks"]):
-            for entry in group.values():
-                for k in ("summary", "note"):
-                    for pat, rep in subs.items():
-                        if entry.get(k):
-                            entry[k] = re.sub(pat, rep, entry[k])
-                        for a in hunk_asks(entry) if k == "note" else []:
-                            if a.get("text"):
-                                a["text"] = re.sub(pat, rep, a["text"])
+        for entry in [*notes["files"].values(), *notes["hunks"].values()]:
+            for d, k in [(entry, "summary"), (entry, "note"), *((a, "text") for a in hunk_asks(entry))]:
+                for pat, rep in subs.items():
+                    if d.get(k):
+                        d[k] = re.sub(pat, rep, d[k])
     anchors = {f["path"]: f["anchor"] for f in files}
     for hid, entry in notes["hunks"].items():  # an ask with "line" and no "link": link that line on GitHub
         for a in hunk_asks(entry):
@@ -315,10 +308,7 @@ def build_pr(cfg, out):
         print(f"{tag}: warning: {len(unknown)} note ids match no hunk: {unknown[:5]}", file=sys.stderr)
     print(f"{tag}: {len(ids)} hunks, {len(ids) - len(missing)} with notes, {len(missing)} without",
           file=sys.stderr)
-    if cfg.get("order"):  # file paths in reading order; unlisted files keep diff order, at the end
-        # An indented "hunks: 4 0 2" line after a path gives that file's hunk reading order
-        # (numbers as in the hunk ids); unlisted hunks follow in line order.
-        # A "# 1. Title" comment starts a section; the page shows it above that section's first file.
+    if cfg.get("order"):  # the format is in "Order file" at the top of this file
         order, hunk_order, section, sections = [], {}, None, {}
         for l in pathlib.Path(cfg["order"]).read_text().splitlines():
             t = l.strip()
@@ -341,12 +331,13 @@ def build_pr(cfg, out):
                 by_num = {int(h["id"].rsplit("#", 1)[1]): h for h in f["hunks"]}
                 seq = [n for n in dict.fromkeys(hunk_order[f["path"]]) if n in by_num]
                 if len(seq) != len(hunk_order[f["path"]]):
-                    print(f"{tag}: warning: bad hunk order for {f['path']}", file=sys.stderr)
+                    print(f"{tag}: warning: the hunks: line of {f['path']} repeats a hunk or names one"
+                          " that the file does not have", file=sys.stderr)
                 f["hunks"] = [by_num[n] for n in seq] + [h for n, h in by_num.items() if n not in seq]
         rank = {p: i for i, p in enumerate(order)}
         for p in order:
             if not any(f["path"] == p for f in files):
-                print(f"{tag}: warning: --order path not in diff: {p}", file=sys.stderr)
+                print(f"{tag}: warning: order file path not in the diff: {p}", file=sys.stderr)
         files.sort(key=lambda f: rank.get(f["path"], len(order)))
     gmap, order = {}, []
     for f in files:
@@ -398,23 +389,26 @@ def render_all(cfgs, out, page_title):
 
 
 def cmd_render(args):
-    cfg = {k: getattr(args, k) for k in ("diff", "notes_dir", "title", "url", "overview", "subst",
+    cfg = {k: getattr(args, k) for k in ("diff", "notes_dir", "title", "prefix", "url", "overview", "subst",
                                           "order", "since", "posted", "seed_viewed", "pages_dir")}
-    cfg["prefix"] = args.prefix
     render_all([cfg], args.out, args.title)
+
+
+def load_config(path):
+    """Read ez-review.json and change to its folder, because the paths in it are relative to it."""
+    path = pathlib.Path(path).resolve()
+    os.chdir(path.parent)
+    return json.loads(path.read_text())
 
 
 def cmd_render_multi(args):
     """CONFIG: {"title": "...", "prs": [build_pr cfg, ...]}; "overview_file" reads the overview from a file."""
     out = pathlib.Path(args.out).resolve()
-    conf_path = pathlib.Path(args.config).resolve()
-    os.chdir(conf_path.parent)
-    args.out = str(out)
-    conf = json.loads(conf_path.read_text())
+    conf = load_config(args.config)
     for c in conf["prs"]:
         if c.get("overview_file"):
             c["overview"] = pathlib.Path(c["overview_file"]).read_text()
-    render_all(conf["prs"], args.out, conf["title"])
+    render_all(conf["prs"], out, conf["title"])
 
 
 TEMPLATE = r"""<!doctype html>
@@ -429,15 +423,11 @@ TEMPLATE = r"""<!doctype html>
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,"DejaVu Sans",sans-serif}
 code,pre,.code{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;font-size:12px}
-header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);
- padding:3px 8px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
-header h1{font-size:14px;margin:0}
 /* page-wide controls: scroll away with the page (the PR bars are the sticky ones) */
 #topbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 #topbar .ttl{font-size:14px} #topbar .sp{flex:1} #topbar label{white-space:nowrap;font-size:12px} body.single #topbar{display:none}
 .bar{flex:1 1 120px;min-width:80px;height:6px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar>div{height:100%;background:var(--info);width:0}
-header label{white-space:nowrap;font-size:12px}
 button{font:inherit;font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;
  background:var(--bg);color:var(--fg);cursor:pointer}
 .layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0}
@@ -485,8 +475,8 @@ td.e{background:repeating-linear-gradient(-45deg,transparent 0 4px,#8881 4px 8px
 .tk-k{color:#ff9492} .tk-s{color:#addcff} .tk-c{color:#9ea7b3;font-style:italic} .tk-n{color:#91cbff} .tk-d,.tk-f{color:#dbb7ff} .tk-b{color:#ffb757}
 .side{border-left:1px solid var(--line);padding:6px 14px;font-size:12.5px;line-height:1.45;background:var(--bg)}
 .side .sum{font-weight:600;margin:1px 0 2px}
-.side,.fnote,.overview,.asks,.prasks{overflow-wrap:anywhere;min-width:0} .side code,.fnote code,.overview code,.asks code{overflow-wrap:anywhere}
-.overview hr,.side hr,.fnote hr{border:0;border-top:1px solid var(--line);margin:8px 0} .side p{margin:4px 0} .side ul,.fnote ul,.overview ul,.todotext ul,.side ol,.fnote ol,.overview ol,.todotext ol{margin:2px 0;padding-left:18px} .side code{background:var(--panel);padding:0 3px;border-radius:3px}
+.side,.fnote,.overview{overflow-wrap:anywhere;min-width:0} .side code,.fnote code,.overview code{overflow-wrap:anywhere}
+.overview hr,.side hr,.fnote hr{border:0;border-top:1px solid var(--line);margin:8px 0} .side p{margin:4px 0} .side ul,.fnote ul,.overview ul,.side ol,.fnote ol,.overview ol{margin:2px 0;padding-left:18px} .side code{background:var(--panel);padding:0 3px;border-radius:3px}
 .chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;border:1px solid currentColor}
 .important{color:var(--imp)} .question{color:var(--q)} .nit{color:var(--nit)} .pre-existing{color:var(--pre)}
 .info{color:var(--info)} .trivial{color:var(--muted)}
@@ -494,7 +484,7 @@ td.e{background:repeating-linear-gradient(-45deg,transparent 0 4px,#8881 4px 8px
 .hunk.viewed .hbar>*{opacity:.6}
 .file:not(.fopen) .fnote,.file:not(.fopen) .hunks{display:none}
 .fhead{cursor:pointer} .fhead::before{content:'▸';color:var(--muted)} .file.fopen .fhead::before{content:'▾'}
-.hbar{cursor:pointer} .hbar::before{content:'▾';color:var(--muted)} .hunk.folded:not(.viewed) .diff,.hunk.folded:not(.viewed) .side{display:none} .hunk.folded:not(.viewed) .hbar::before{content:'▸'}
+.hbar::before{content:'▾';color:var(--muted)} .hunk.folded:not(.viewed) .diff,.hunk.folded:not(.viewed) .side{display:none} .hunk.folded:not(.viewed) .hbar::before{content:'▸'}
 .hunk.viewed .hbar::before{content:'▸'} .hunk.viewed.peek .hbar::before{content:'▾'} .hunk.viewed.peek .hbar>*{opacity:.85}
 .pr.hideviewed .hunk.viewed,.pr.hideviewed .file.fviewed{display:none}
 .pr.onlyflag .hunk:not(.flag){display:none}
@@ -510,8 +500,6 @@ a.ghh{flex:none;color:var(--info);text-decoration:none;font-weight:700;font-size
 a.ghh:hover{border-color:var(--info)}
 .pager{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:13px}
 .pager a{color:var(--info);text-decoration:none;font-weight:600}
-body.single header label, body.single #trivbtn, body.single #resetbtn, body.single .bar,
-body.single #progtxt, body.single #navbtn, body.single .asks{display:none}
 .empty{color:var(--muted);font-style:italic}
 .hnum{font-weight:700;color:var(--fg);min-width:2.2em}
 .chip.st{color:var(--muted)} .chip.chg,.chip.newh{color:var(--pre);border-style:dashed} .chip.done{color:var(--info)}
@@ -524,12 +512,8 @@ a.hlink{color:var(--info);text-decoration:none;font-weight:600}
 .chip.must{color:var(--imp)} .chip.should{color:var(--q)} .chip.ask-question{color:var(--info)}
 .chip.todo{color:var(--bg);border-color:transparent;background:var(--q)} .chip.todo.must{background:var(--imp)} .chip.todo.nit{background:var(--nit)} .chip.todo.ask-question{background:var(--info)}
 .pr.onlyask .hunk:not(.hasask){display:none} .pr.onlyask .file:not(.hasask){display:none}
-.asks{border:1px solid var(--line);border-radius:5px;padding:5px 12px;margin-bottom:7px;line-height:1.45}
-.asks h2{font-size:13px;margin:0 0 3px}
-.asks ol{margin:0 0 4px;padding-left:22px} .asks li{margin:2px 0} .tlinks{margin-top:6px;font-size:12px;color:var(--muted)} .tlinks summary{font-size:12px} .tlinks div{padding:4px 0 0 14px}
-.asks a{color:var(--info);text-decoration:none} .asks .loc{color:var(--muted);font-size:12px}
-.asks summary{cursor:pointer;font-size:13px} .todotext{margin:2px 0 8px;font-size:13px}
-.todotext p{margin:3px 0} .prasks{margin:0 0 7px} .prasks h2{font-size:13px;margin:3px 0 4px} .praskitem{scroll-margin-top:calc(var(--hh,0px) + 10px);margin-bottom:6px} table.mdtable{border-collapse:collapse;margin:6px 0;font-variant-numeric:tabular-nums} .mdtable th,.mdtable td{border:1px solid var(--line);padding:2px 8px;text-align:left} .mdtable th{background:var(--panel);font-weight:600} .mdtable .num{text-align:right} pre.mdcode{white-space:pre;overflow-x:auto;background:var(--panel);padding:2px 6px;border-radius:3px;margin:2px 0;font-size:11.5px} a.gh{color:var(--info);font-weight:600;text-decoration:none;font-size:12px;white-space:nowrap}
+.tlinks{margin-top:6px;font-size:12px;color:var(--muted)} .tlinks summary{font-size:12px} .tlinks div{padding:4px 0 0 14px}
+.praskitem{scroll-margin-top:calc(var(--hh,0px) + 10px);margin-bottom:6px} table.mdtable{border-collapse:collapse;margin:6px 0;font-variant-numeric:tabular-nums} .mdtable th,.mdtable td{border:1px solid var(--line);padding:2px 8px;text-align:left} .mdtable th{background:var(--panel);font-weight:600} .mdtable .num{text-align:right} pre.mdcode{white-space:pre;overflow-x:auto;background:var(--panel);padding:2px 6px;border-radius:3px;margin:2px 0;font-size:11.5px} a.gh{color:var(--info);font-weight:600;text-decoration:none;font-size:12px;white-space:nowrap}
 .posted{margin:0 0 3px;font-size:12px;color:var(--muted)} .posted a{color:var(--info)}
 body.nonav .layout{grid-template-columns:minmax(0,1fr)} body.nonav nav{display:none}
 @media (max-width:900px){.layout{grid-template-columns:1fr}nav{display:none}.hunk{grid-template-columns:1fr}
@@ -635,6 +619,7 @@ function md(s) {
 }
 const SEV_ORDER = ['important', 'question', 'pre-existing', 'nit', 'info'];
 const PRI = ['must', 'should', 'question', 'nit'];
+const FILTERS = ['hideviewed', 'onlyflag', 'onlyask', 'onlychg'];  // the PR filters, as classes on the PR's section
 const askCls = p => p === 'question' ? 'ask-question' : p;
 const askWord = p => p === 'question' ? 'ask' : p;  // "question" is a note severity; a to-do of that kind reads "ask"
 const todoChip = (p, label) => `<span class="chip todo ${askCls(p)}" title="to do: ${esc(askWord(p))}">${esc(label || 'to do: ' + askWord(p))}</span>`;
@@ -926,7 +911,6 @@ function mountPR(D) {
     const setHH = () => sec.style.setProperty('--hh', head.offsetHeight + 'px');
     setHH(); if (window.ResizeObserver) new ResizeObserver(setHH).observe(head);
   }
-  const FILTERS = ['hideviewed', 'onlyflag', 'onlyask', 'onlychg'];
   sec.querySelectorAll('.seg input').forEach(c => c.addEventListener('change', () => {
     FILTERS.forEach(f => sec.classList.remove(f)); if (c.value) sec.classList.add(c.value);
   }));
@@ -954,7 +938,6 @@ function mountPR(D) {
   const setCollapsed = (c, remember = true) => {
     sec.classList.toggle('collapsed', c); ng.classList.toggle('collapsed', c);
     if (remember) store.set(COLKEY, c);
-    refreshTotals();
   };
   setCollapsed(!SINGLE && store.get(COLKEY, !!D.collapsed), false);
   head.addEventListener('click', e => { if (!e.target.closest('a, input, label, button, details')) setCollapsed(!isCollapsed()); });
@@ -1143,7 +1126,6 @@ function mountPR(D) {
     sec.querySelector('.prprog').style.width = (100 * done / Math.max(1, hunkEls.length)) + '%';
     sec.querySelector('.prprogtxt').textContent = `${done}/${hunkEls.length} hunks viewed`;
     ng.querySelector('.cnt').textContent = `${done}/${hunkEls.length}`;
-    refreshTotals();
   }
   function refreshCounts() {  // line counts follow the whitespace toggle
     body.querySelectorAll('.file').forEach(fel => { fel.querySelector('.stat').innerHTML = dstat(sumCnt([...fel.querySelectorAll('.hunk')])); });
@@ -1157,15 +1139,13 @@ function mountPR(D) {
     el.classList.toggle('viewed', v); el.querySelector('.hchk').checked = v;
   });
   save();
-  const api = {P, D, sec, hunkEls, setHunk, refresh, refreshCounts, isCollapsed, setCollapsed, setOpen, setTab: k => setTab(k),
+  const api = {P, hunkEls, setHunk, isCollapsed, setCollapsed, setOpen, setTab: k => setTab(k),
     isViewed: k => !!state[k],
     markTrivial() { hunkEls.filter(el => el.dataset.trivial === '1').forEach(el => setHunk(el, true, true)); refresh(); },
     reset() { state = {}; save(); hunkEls.forEach(el => setHunk(el, false, true)); refresh(); }};
   PR[P] = api; PRLIST.push(api);
   refreshCounts(); refresh();
-  return api;
 }
-function refreshTotals() {}  // progress is per PR, in each PR's header
 if (!SINGLE) nav.insertAdjacentHTML('beforeend', '<div class="legend"><span class="dot important">●</span> important <span class="dot question">●</span> question · n/m = hunks viewed</div>');
 ROOT.prs.forEach(mountPR);
 
@@ -1176,7 +1156,7 @@ const openPRs = () => PRLIST.filter(p => !p.isCollapsed());
 }
 // show a hunk even if a filter of its PR would hide it
 function clearFilters(sec) {
-  ['hideviewed', 'onlyflag', 'onlyask', 'onlychg'].forEach(f => sec.classList.remove(f));
+  FILTERS.forEach(f => sec.classList.remove(f));
   const all = sec.querySelector('.seg input[value=""]'); if (all) all.checked = true;
 }
 let cur = -1;
@@ -1203,9 +1183,13 @@ function go(dir) {
   const order = dir > 0 ? ALL.slice(at + 1) : ALL.slice(0, Math.max(0, at)).reverse();
   const target = order.find(candidate) || (dir > 0 ? ALL.find(candidate) : [...ALL].reverse().find(candidate));
   if (!target) return;
-  ALL.forEach(el => el.classList.remove('focus')); reveal(target); target.classList.add('focus'); cur = ALL.indexOf(target);
+  focusHunk(target);
   setHunkParam(target);
   window.scrollTo({top: target.getBoundingClientRect().top + window.scrollY - HH(target), behavior: 'smooth'});
+}
+function focusHunk(t) {  // the hunk that j, k and v start from
+  ALL.forEach(el => el.classList.remove('focus'));
+  reveal(t); t.classList.add('focus'); cur = ALL.indexOf(t);
 }
 function reveal(el) {
   const p = prOf(el); if (p && p.isCollapsed()) p.setCollapsed(false);
@@ -1249,8 +1233,7 @@ function gotoHunk(spec) {
   const t = findHunk(spec);
   if (!t) return false;
   clearFilters(t.closest('.pr'));
-  ALL.forEach(el => el.classList.remove('focus'));
-  reveal(t); t.classList.add('focus'); cur = ALL.indexOf(t);
+  focusHunk(t);
   t.scrollIntoView({block: 'start'}); setHunkParam(t);
   return true;
 }
@@ -1261,7 +1244,7 @@ function gotoHunk(spec) {
   if (target) {
     // show it even if it is viewed or a filter would hide it
     clearFilters(target.closest('.pr'));
-    reveal(target); target.classList.add('focus'); cur = ALL.indexOf(target);
+    focusHunk(target);
     // Chrome restores the old scroll position on reload; switch that off and jump again after load
     try { history.scrollRestoration = 'manual'; } catch (e) {}
     let userMoved = false;
@@ -1444,10 +1427,8 @@ def readability_problems(text):
 
 def cmd_check(args):
     """Report notes coverage and draft comments for every PR in a config."""
-    conf_path = pathlib.Path(args.config).resolve()
-    os.chdir(conf_path.parent)
     bad = 0
-    for cfg in json.loads(conf_path.read_text())["prs"]:
+    for cfg in load_config(args.config)["prs"]:
         for p in sorted(pathlib.Path(cfg["notes_dir"]).glob("**/*.json")):
             try:
                 json.loads(p.read_text())
@@ -1517,7 +1498,7 @@ def main():
     b = sub.add_parser("brief", help="print the note-writer brief")
     b.add_argument("--mode", choices=["review", "explain"], default="review")
     b.add_argument("--what", default="the PRs on this page")
-    k = sub.add_parser("check", help="notes coverage and draft comments per PR")
+    k = sub.add_parser("check", help="list hunks without notes, hard-to-read notes and long draft comments")
     k.add_argument("config")
     p = sub.add_parser("posted", help="fetch a user's review threads on a PR")
     p.add_argument("repo")
@@ -1539,7 +1520,7 @@ def main():
     r.add_argument("--pages-dir", default="", help="also write one page per hunk: DIR/<n>.html")
     r.add_argument("--since", default="", help="label for 'changed since' markers, e.g. a commit")
     r.add_argument("--order", default="", help="text file: file paths in reading order")
-    r.add_argument("--subst", default="", help="JSON file {regex: replacement} applied to note text")
+    r.add_argument("--subst", default="", help="JSON file {regex: replacement} for summaries, notes and draft comments")
     r.add_argument("--prefix", default="pr", help="short PR id for element ids and ?hunk=PREFIX:N")
     m = sub.add_parser("render-multi", help="one page for several PRs, each collapsible")
     m.add_argument("config")

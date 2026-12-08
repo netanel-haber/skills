@@ -5,32 +5,38 @@
 # [tool.uv]
 # exclude-newer = "2026-11-01T00:00:00Z"
 # ///
-"""teleport: move a coding-agent session to another machine over SSH, ready to resume in tmux there.
+"""teleport: move a coding-agent session to another machine over SSH, ready to resume in tmux there, or to
+another directory on this machine.
 
     teleport.py probe HOST PROGRAM [DIR]                     facts about HOST; changes nothing
     teleport.py send HOST FILE... --run CMD --prompt TEXT    move the session; print how to resume it
                                        [--dir DIR] [--cut REGEX] [--setup CMD]
 
-HOST localhost is this machine: both run without ssh, and send needs --dir, a directory other than this one.
-There, send opens no tmux window: it prints a short command that resumes the session, and tries the
-resume line only if tmux is installed.
+HOST localhost is this machine: both commands run without ssh, and send needs --dir, a directory other
+than the working directory. On localhost, send opens no tmux window: it prints a short command that
+resumes the session, and tries the resume line (CMD, with the prompt as its last argument) only if tmux
+is installed.
 
 Run both in the session's working directory, as `uv run --no-project --script teleport.py ...` (uv then
-installs rich for the progress bars, no newer than the date above, and never touches the project),
-or with python3. The working directory on HOST is DIR (--dir), or else the same path, under
-HOST's home; a path outside this machine's home that HOST lacks becomes HOST's ~/<its last folder>. send
-creates it if it is missing, and does nothing else with the project there. send:
+installs rich for the progress bars, at a version no newer than the date above, and ignores the project),
+or with python3. The working directory on HOST is DIR, or else the same path under HOST's home:
+/home/me/app here is /home/you/app there. A path outside this machine's home that HOST lacks, such as
+/data/app, becomes ~/app on HOST. send creates the directory if it is missing, and does nothing else with
+the project there. send:
 - copies each FILE (a file or a folder of the session) to the same place on HOST: HOST's home, temp
-  folder, uid and working directory take the place of this machine's, also where the working directory
-  is written into a folder name (with / or each non-alphanumeric as -); a folder named after a parent
-  of the working directory gets the name of the same parent on HOST. LOCAL=REMOTE names the place
-  instead. A folder is merged file by file; where both sides have a file, the newer
-  one wins, and the other goes to the stash, ~/.cache/teleport/<run> on HOST.
+  folder, uid and working directory take the place of this machine's. A folder name that spells the
+  working directory, with - for / or for each non-alphanumeric character, changes too: with the working
+  directory /home/me/app here and /home/you/work/app there, ~/.agent/-home-me-app/x goes to
+  ~/.agent/-home-you-work-app/x.
+  A folder named after a parent of the working directory gets the name of the parent as many levels up
+  on HOST. LOCAL=REMOTE names the place instead. A folder is merged file by file: where both sides have
+  a file, the newer one stays, and the older one moves to ~/.cache/teleport/<run>/ on HOST.
 - sends each transcript (a .jsonl file) up to its last complete line or, with --cut REGEX, up to its
   last line that matches REGEX: the end of the last finished turn, for a session that still runs.
 - leaves out what the resumed session rebuilds or fetches: environments, packages, dependencies,
   caches, build outputs, binary artifacts (wheels, objects, tensors, archives) and files over 10 MiB;
-  then any folder whose remaining files still exceed 50 MiB. Neither limit counts transcripts.
+  then any folder whose remaining files still exceed 50 MiB. Neither limit counts transcripts. It also
+  leaves out symlinks, whose targets may be outside the session.
 - writes the prompt to a file. It adds where the old working directory is, whether a running turn was
   cut, what was left out, and a last line: "You have been teleported using <this skill's link>. ...".
 - runs --setup on HOST first, if given (such as the agent's installer), and ignores a copy of the
@@ -38,7 +44,7 @@ creates it if it is missing, and does nothing else with the project there. send:
 - opens a tmux window in the working directory, tries the resume line once with a made-up session id
   (a wrong flag fails, and no session starts), types the resume line into the window without running
   it, and prints how to attach. It also notes when HOST's program is older than the one here.
-- removes its stashes on HOST that are older than 14 days.
+- removes its folders in ~/.cache/teleport/ on HOST that are older than 14 days.
 
 It knows nothing about agents: the teleport skill (SKILL.md, next to this file) tells it what to move.
 On HOST, it runs a copy of itself with python3 (3.7 or newer).
@@ -94,6 +100,11 @@ def version_of(path, flag="--version"):
     line = next((x.strip() for x in (r.stdout + r.stderr).splitlines() if re.search(r"\d+\.\d+", x)), None)
     m = re.search(r"\d+(?:\.\d+)+", line or "")
     return line, tuple(int(x) for x in m.group(0).split(".")) if m else ()
+
+
+def machine():
+    """The parts of a path that differ between this machine and another one (see mapper)."""
+    return {"home": str(Path.home()), "uid": os.getuid(), "tmp": tempfile.gettempdir()}
 
 
 def host_dir(given, cwd, local_home, host_home):
@@ -171,12 +182,12 @@ def processes_in(d):
 
 
 def probe(req):
-    home = str(Path.home())
-    d = host_dir(req["dir"], req["cwd"], req["home"], home)
+    host = machine()
+    d = host_dir(req["dir"], req["cwd"], req["home"], host["home"])
     u = os.uname()
-    out = {"system": f"{u.sysname} {u.release} {u.machine}", "home": home, "uid": os.getuid(),
-           "tmp": tempfile.gettempdir(), "python": sys.version.split()[0], "tmux": find_tmux(),
-           "program": find_program(req["program"]), "dir": {"path": d, "exists": os.path.isdir(d)}}  # fmt: skip
+    out = {"system": f"{u.sysname} {u.release} {u.machine}", **host, "python": sys.version.split()[0],
+           "tmux": find_tmux(), "program": find_program(req["program"]),
+           "dir": {"path": d, "exists": os.path.isdir(d)}}  # fmt: skip
     if os.path.isdir(d):
         out["dir"]["processes"] = processes_in(os.path.realpath(d))
     best = [p["path"] for p in out["program"] if p["in_window"]] + [p["path"] for p in out["program"]]
@@ -195,8 +206,9 @@ def probe(req):
 def mapper(local, host):
     """Map a path here to the same place on HOST: home, temp folder, uid and working directory, also as
     written into folder names. One pass, longest match first, so a replacement is never replaced."""
+    as_names = (lambda p: p.replace("/", "-"), lambda p: re.sub(r"[^A-Za-z0-9]", "-", p))  # a path in a folder name
     subs = {}
-    for enc in (lambda p: p, lambda p: p.replace("/", "-"), lambda p: re.sub(r"[^A-Za-z0-9]", "-", p)):
+    for enc in (lambda p: p, *as_names):
         subs[enc(local["cwd"])] = enc(host["cwd"])
     subs.update({local["home"]: host["home"], local["tmp"]: host["tmp"]})
     keys = sorted((k for k in subs if k), key=len, reverse=True)
@@ -207,7 +219,7 @@ def mapper(local, host):
     for here, there in zip(Path(local["cwd"]).parents, Path(host["cwd"]).parents):
         if here.parent == here or there.parent == there:
             break
-        for enc in (lambda p: p.replace("/", "-"), lambda p: re.sub(r"[^A-Za-z0-9]", "-", p)):
+        for enc in as_names:
             names.setdefault(enc(str(here)), enc(str(there)))
 
     def to_host(p):
@@ -218,8 +230,8 @@ def mapper(local, host):
 
 
 def place(src, dst, keep, notes):
-    """Put SRC at DST; a folder is merged, file by file. Where DST holds another file, the newer one wins,
-    and the other moves to KEEP."""
+    """Put SRC at DST; a folder is merged, file by file. Where DST holds another file, the newer one stays
+    at DST, and the other moves to KEEP."""
     if not src.exists():  # a folder with nothing to send
         dst.mkdir(parents=True, exist_ok=True)
         return
@@ -289,7 +301,7 @@ def land(stash):
     for old in stash.parent.iterdir():  # runs older than STASH_DAYS
         if old != stash and time.time() - old.stat().st_mtime > STASH_DAYS * 86400:
             shutil.rmtree(old, ignore_errors=True)
-    host = {"home": str(Path.home()), "tmp": tempfile.gettempdir(), "uid": os.getuid()}
+    host = machine()
     d = host["cwd"] = os.path.realpath(host_dir(meta["dir"], local["cwd"], local["home"], host["home"]))
     os.makedirs(d, exist_ok=True)
     to_host, notes, placed = mapper(local, host), [], []
@@ -303,7 +315,7 @@ def land(stash):
         notes.append(f"{f['from']} -> {dst}")
         placed.append(dst)
     if meta["left_out"]:
-        notes.append(f"not sent: {len(meta['left_out'])} environments, packages, caches, builds or artifacts")
+        notes.append(f"not sent: {len(meta['left_out'])} environments, packages, caches, builds, artifacts, symlinks or big files")
     prompt = stash / "prompt.txt"
     prompt.write_text(
         meta["prompt"]
@@ -320,7 +332,7 @@ def land(stash):
         + " its dependencies, what was not sent). Stop or pick up the jobs that the old session left running,"
         + " but do not duplicate or ignore them. Then continue the work.\n"
     )
-    program = next(w for w in shlex.split(meta["run"]) if "=" not in w)
+    program = meta["program"]
     found = (in_window(f"command -v {shlex.quote(program)}") or "").strip()
     if found.startswith("/") and not version_of(found)[1]:
         found = ""  # a stub that only says "not installed", or a broken install
@@ -417,12 +429,11 @@ def bundle(files, meta, cut):
             else [(f"files/{i}", p)]
         )
         for name, f in paths:
+            data = None
             if f.suffix == ".jsonl" and not f.is_symlink():
                 data, dropped = transcript(f, cut)
                 meta["cut"] |= dropped
-                items.append((name, f, data))
-            else:
-                items.append((name, f, None))
+            items.append((name, f, data))
     return [*items, ("meta.json", None, json.dumps(meta).encode())]
 
 
@@ -467,9 +478,9 @@ class Progress:
             self.bars.__exit__(*exc)
 
     def start(self, text, total=None):
-        if not self.bars:
-            print(f"...  {text}", file=sys.stderr, flush=True)
-        return self.bars.add_task(text, total=total) if self.bars else text
+        if self.bars:
+            return self.bars.add_task(text, total=total)
+        print(f"...  {text}", file=sys.stderr, flush=True)
 
     def advance(self, task, n):
         if self.bars:
@@ -528,12 +539,11 @@ def cmd_send(a):
         files.append((path, to or None))
     program = next(w for w in shlex.split(a.run) if "=" not in w)
     here = shutil.which(program)
-    local = {"host": socket.gethostname(), "home": str(Path.home()), "tmp": tempfile.gettempdir(),
-             "uid": os.getuid(), "cwd": os.path.realpath(os.getcwd())}  # fmt: skip
+    local = {"host": socket.gethostname(), **machine(), "cwd": os.path.realpath(os.getcwd())}
     if a.host == LOCAL and os.path.realpath(os.path.expanduser(a.dir or ".")) == local["cwd"]:
-        die("on localhost, --dir must name a directory other than this one")
-    meta = {"run": a.run, "prompt": a.prompt, "dir": a.dir, "setup": a.setup, "local": local, "here": a.host == LOCAL, "version": version_of(here) if here else (None, ()),
-            "files": [{"from": str(p.resolve()), "to": to} for p, to in files]}  # fmt: skip
+        die("on localhost, --dir must name a directory other than the working directory")
+    meta = {"run": a.run, "program": program, "prompt": a.prompt, "dir": a.dir, "setup": a.setup, "local": local, "here": a.host == LOCAL,
+            "version": version_of(here) if here else (None, ()), "files": [{"from": str(p.resolve()), "to": to} for p, to in files]}  # fmt: skip
     items, t0 = bundle(files, meta, re.compile(a.cut) if a.cut else None), time.time()
     total = sum(len(d) if d is not None else p.lstat().st_size for _, p, d in items)
     size = f"{len(items)} files ({total / 2**20:.1f} MiB)"
