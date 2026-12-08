@@ -1,6 +1,6 @@
 ---
 name: sem-compress
-description: "Cleanup-only pass that makes code smaller by removing repetition, dead code, duplicated control flow and needless layers, without changing behavior or minifying the source. Use when asked to sem-compress, de-bloat, shrink or simplify a file, module or repository while keeping every feature."
+description: "Cleanup-only pass that makes code smaller by removing repetition, dead code and needless layers, without changing behavior or minifying the source. Use when asked to sem-compress, de-bloat, shrink or simplify a file, module, repository or long text while keeping every feature or fact."
 ---
 
 # Semantic compression

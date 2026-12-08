@@ -64,9 +64,10 @@ For a diff that is not a GitHub PR (a merge request on a different host, a local
    - Make the page again, and show the new text to the user.
 
 8. **Update for new commits.**
-   - Make the diff again. Run `carry` to copy the notes to the new diff, and set `"since"` in the config to the last reviewed commit.
+   - Run `init` again with the same options. It keeps the config, and keeps the diff that the notes describe as `diffs/N.old.diff`. Set `"since"` in the config to the last reviewed commit.
+   - Rename `notes-N` to `notes-N-old` (replace an earlier `notes-N-old`), and carry the notes into a new `notes-N`: `python3 -I EZ carry DIR/diffs/N.old.diff DIR/notes-N-old DIR/diffs/N.diff DIR/notes-N`. The old notes files use the old hunk numbers, so they must not stay in the notes folder.
    - Keep the `prev` and `change` fields that `carry` writes. The page uses them to keep the viewed marks of hunks that did not change or only moved, and to show the changed and new hunks as not viewed.
-   - Write new notes for the hunks that `carry` lists as "changed" or "new", and give the writers the last reviewed commit, for the brief's "Changed since" rule.
+   - Write the new notes, for the hunks that `carry` lists as "changed" or "new", in `notes-N/update/notes.json`, which sorts after `carried.json`. Give the writers the last reviewed commit, for the brief's "Changed since" rule.
    - Read the notes of the "moved" and "unchanged" hunks too: a change in a different hunk can make them false. Correct them without a "Changed since" sentence.
    - Hunk numbers change. Update the `hunks:` lines of the order file and the hunk numbers in the overview.
    - Rewrite the overview for the PR as it is now, as for a first review: no section about what changed since the last review, and no words such as "now", "no longer" or "gone". The notes' "Changed since" sentences and the page's changed marks show the update.
@@ -142,7 +143,7 @@ Rules:
 - **File note:** two or three sentences: what the file is, what the PR changes in it, and which hunk to read first.
 - **Tests:** tell what scenario each test runs and which wrong behavior it would catch, and how many cases ran before and run now. Put a coverage gap under Check, with its risk.
 - **GPU kernels:** tell where the data is (global memory, shared memory, registers, tensor memory). Tell which grid, warps and threads do the work. Tell what they calculate, and where they write the result.
-- **References:** "#N" is hunk N of the same file. "other.py hunk #N" is hunk N of a different file. The page makes both into links, the second only for a file name that ends in `.py`.
+- **References:** "#N" is hunk N of the same file. "other.py hunk #N" is hunk N of a different file; give its folders too if another changed file has the same name.
 
 Before you write the output, check each note with the `coding-comms` checks: a thing that acts as the subject and its action as the verb, the usual behavior before what differs, what would go wrong, and a note that still makes sense with its code names deleted. Run the `sem-compress` skill on your notes as a set: remove what a note repeats from the diff, from the overview or from a different note. Then read each note as the reader. If the reader cannot tell in 15 seconds what the hunk does and whether it needs attention, write the note again. Experts misjudge what a newcomer understands even when they try to imagine it, so for a review page, also give a sample of notes to a cold reader (`coding-comms`, Long texts, step 6).
 

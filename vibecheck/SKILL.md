@@ -22,7 +22,7 @@ A session hangs when it waits for something that will not come: a command that n
 5. **The watchdog runs while you work.** Run `vibecheck.py watch`, with:
    - `--url` for each server the task depends on;
    - `--quiet PATH=SECONDS` for a job's log that must keep growing;
-   - `--allow REGEX` for what is meant to live long.
+   - `--allow REGEX` for anything else that is meant to live long; MCP and language servers are allowed already.
 
    If the agent can turn a background command's output into notifications (Claude Code's Monitor tool), run `watch` that way, and start it again when the monitor expires. Otherwise, run `vibecheck.py once` after each step that started something.
 6. **When it reports, act at once.**
