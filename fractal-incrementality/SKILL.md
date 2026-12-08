@@ -10,14 +10,14 @@ At every decision point, take the smallest step that gives a real answer, then d
 ## The loop
 
 1. Name the question this step answers, and the result that would change the plan.
-2. Find the cheapest step that answers it. Try smaller first: one item, one file, one case, one machine, the first minute of a run, the smallest input that still fails, a stub instead of the real thing, a one-liner instead of a script.
+2. Find the smallest step that answers it: one item, one file, one case, one machine, the first minute of a run, the smallest input that still fails, a stub instead of the real thing, a one-liner instead of a script.
 3. Run it, and read the result before doing anything else.
 4. Decide: stop and report as soon as a result answers the question or kills the idea; otherwise go smaller, or grow by one size (one node, then two). Never skip a size.
 
 ## Order of work
 
 - **Riskiest assumption first.** Check what the idea depends on most before building on it.
-- **Bound before you build.** Measure the best case (a stub that skips the work, the time of an ideal version, a simpler op of the same size) before writing the real thing. If the best case isn't worth it, stop.
+- **Bound before you build.** Measure the best case (a stub that skips the work, the time of an ideal version, a simpler operation of the same size) before writing the real thing. If the best case isn't worth it, stop.
 - **Real runs over models.** Use simulators and estimates only to choose what to measure.
 - **Reuse before you write.** Existing tools, tests, profilers and hooks come first.
 - **One change per step.** Compare every step with the same baseline.
@@ -25,7 +25,7 @@ At every decision point, take the smallest step that gives a real answer, then d
 ## The same rule at small scale
 
 - Before patching, check that the target exists and matches what you patch against.
-- When setup breaks, fix the smallest thing. Don't widen the scope.
+- When setup breaks, fix the smallest thing.
 
 ## Keep it resumable
 

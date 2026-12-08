@@ -12,13 +12,13 @@ Follow the user's instructions first, then the host project's look and rules, th
    - For each answer, list the facts with their units, conditions, versions, dates and sources. Mark each estimate and each piece of sample data.
    - Read the host in a browser: its CSS tokens, components and states. Reuse them. With no host, use one light theme and the system fonts.
 2. **Choose one form for each fact,** and show each fact once.
-   - One result: the number, its unit and its state, with its conditions next to it.
+   - One result: the number, its unit and its status, with its conditions next to it.
    - A few values to compare: a table. A trend or a tradeoff: a chart.
-   - A flow or a layout: boxes in HTML or SVG where the destination shows them, to scale when the sizes are the point. Use a plain-text diagram only where nothing else renders. Label a figure with the same words and the same named instance as the text next to it ("block 1", "c0"). A label must not read as belonging to its row or column when it does not ("state 0" on the c0 row reads as layer 0's state). Caption each figure with whose each box is and what it holds.
+   - A flow or a layout: boxes in HTML or SVG where the destination shows them, to scale when the sizes are the point. Use a plain-text diagram only where nothing else renders. Label a figure with the same words and the same named instance as the text next to it ("block 1", "c0"). A label must not read as belonging to its row or column when it does not ("state 0" on the c0 row reads as layer 0's state). Caption each figure with what each box belongs to and what it holds.
    - A command or a config: a code block with a copy button.
    - Full commands, logs, methods and raw data: a collapsed `<details>`.
 3. **Lay out the page.**
-   - At 1920 × 1080, the first screen holds the controls, the answer and its state.
+   - At 1920 × 1080, the first screen holds the controls, the answer and its status.
    - Order the sections: the answer, its conditions, the evidence, the method.
    - Use one 4 px grid. Keep prose to 72 characters per line.
 4. **Cut:**
@@ -26,7 +26,7 @@ Follow the user's instructions first, then the host project's look and rules, th
    - sentences where a labeled value would do, and text that repeats the data or a label;
    - rows that add height but no information, internal settings, sales words and placeholder text;
    - digits that the measurement does not support, controls that do nothing, and colors without a meaning.
-5. **Build** with the host's stack. With no host, build one HTML file with inline CSS and JS. Put the data in one object, and make every view from it. Use inline SVG for small charts. Label mock data once, near the top. Build only what shows: a hidden view and a closed menu, dialog or tooltip have no elements. Prefetch the data of what the reader may open next, never its DOM.
+5. **Build** with the host's stack. With no host, build one HTML file with inline CSS and JS. Put the data in one object, and make every view from it. Use inline SVG for small charts. Label sample data once, near the top. Build only what shows: a hidden view and a closed menu, dialog or tooltip have no elements. Prefetch the data of what the reader may open next, never its DOM.
 6. **Check in a browser, and look at every screenshot.**
    - At 1920, 1440, 1024 and 390 px wide: no horizontal scroll, clipped text or overlap.
    - Open each state, from its URL where it has one: default, hover, focus, empty, error, loading and each data state.
@@ -71,7 +71,7 @@ Follow the user's instructions first, then the host project's look and rules, th
 
 - Label each axis with its metric and unit. Use round tick values. Axes of amounts start at zero.
 - With four series or fewer, label the lines, not a legend.
-- Show the exact values on hover and on keyboard focus. Do not use 3D or two y-axes.
+- Show the exact values on hover. Do not use 3D or two y-axes.
 
 ## Commands
 
@@ -79,9 +79,9 @@ Follow the user's instructions first, then the host project's look and rules, th
 - Put environment variables first, then one flag on each line. Pin the version: an image digest or a commit.
 - A command to copy has no path, hostname or other detail of the machine that ran it. Next to the command, say what was left out.
 
-## States
+## Status
 
-- Give each record one state, with a word and a status color, its evidence and its date. Status colors mean status only.
+- Give each record one status, with a word and a status color, its evidence and its date. Status colors mean status only.
 - Do not show a number, a chart or a panel that no data supports. Say what is absent and why.
 - A blocked choice shows the rule that blocks it and one way out. Never fall back to another choice silently.
 
@@ -100,11 +100,11 @@ Follow the user's instructions first, then the host project's look and rules, th
 
 # Loop
 
-**Read the medium** before the first change. Find what limits the work and the reader: the screen sizes and themes it is used at, the host's CSS tokens and components, the pixel grid of an icon, the character cell of text art (often twice as tall as wide), the palette, the export format. Work that ignores them looks wrong, and the user often can't say why.
+**Read the medium** before the first change. Find what limits the work and the reader: the screen sizes and themes it is used at, the pixel grid of an icon, the character cell of text art (often twice as tall as wide), the palette, the export format. Work that ignores them looks wrong, and the user often can't say why.
 
 ## Peek at every visible change
 
-If you cannot take screenshots (no browser, or no permission to install one), say so at the top of your message, before you show the work. Ask the user for a way to look: permission to install a headless browser, or their screenshot. Visual work that no one looked at is not done.
+If you cannot take screenshots (no browser, or no permission to install one), say so at the top of your message. Ask the user for a way to look: permission to install a headless browser, or their screenshot. Visual work that no one looked at is not done.
 
 1. **Start the peek as soon as you make the change,** in the background (a background shell job, or a subagent for anything that takes more than a few screenshots), and keep working with the user while it runs. Never wait for the user to look first.
 2. **Take the screenshots that show what the user will see,** with a headless browser and a time limit (`timeout 40 chrome --headless --screenshot=... --window-size=W,H URL`):

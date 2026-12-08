@@ -32,11 +32,11 @@ Test code must stay the most plainly readable code: a reader follows each test t
 
 Never make the code even slightly worse to save lines. Stop when the next change would only hide structure.
 
-When the result goes to someone else as review suggestions, keep only changes with a major payoff: a removed layer, duplicate, dead path or redundant test, or code replaced by something the project already has. Leave out tidy-ups of a few lines; each one costs the author review time. Look for reuse first: code that re-implements an existing helper, fixture or reference is usually the largest win.
+When the result goes to someone else as review suggestions, keep only changes with a major payoff: a removed layer, duplicate, dead path or redundant test, or code that re-implements something the project already has (a helper, a fixture, a reference). Look for such code first: it is usually the largest win. Leave out tidy-ups of a few lines; each one costs the author review time.
 
 ## Text
 
-The same applies to a long text, such as a review overview or a design doc: each fact once, and one explanation of each idea, the most concrete one (a table picture over three phrasings of an order). Merge separate definitions into one paragraph where they build on each other, and cut setup notes that a table or a figure already carries. Keep every number, reason and answer that the reader needed; check with the cold read of `coding-comms`.
+The same applies to a long text, such as a review overview or a design doc: each fact once, and one explanation of each idea, the most concrete one (a table, not three phrasings of the same order). Merge separate definitions into one paragraph where they build on each other, and cut setup notes that a table or a figure already carries. Keep every number, reason and answer that the reader needed; check with the cold read of `coding-comms`.
 
 ## Workflow
 
