@@ -19,7 +19,10 @@ What it finds:
          says what it ran.
   DOWN   a --url that gives an error or no answer in 5 seconds (and UP when it answers again).
   QUIET  a --quiet PATH=SECONDS file, such as a job's log, that has not grown for SECONDS or does not exist (and LIVE
-         when it grows again).
+         when it grows again). PATH can be a glob, matched again at each check, for jobs that start new logs. A glob
+         that matches no file is QUIET, like a file that does not exist.
+  DONE   a --quiet log whose folder holds a --done marker file, such as `done` or `fail`, that its job writes when it
+         ends: reported once, and no longer watched.
 
 It checks the processes under the agent's process, or under --root PID. The agent's process is the nearest ancestor of
 this script whose program name matches --agent: claude or codex by default. It skips itself, its ancestors and its
@@ -28,6 +31,7 @@ helpers that are meant to live long.
 """
 
 import argparse
+import glob
 import os
 import re
 import subprocess
@@ -199,20 +203,27 @@ def check(opts, last: dict):
             f"DOWN {url} gave an error or no answer in 5s" if down else f"UP {url} answers again"
         )
     for spec in opts.quiet:
-        path, _, secs = spec.rpartition("=")
-        try:
-            idle = time.time() - os.stat(path).st_mtime
-        except OSError:
-            idle = float("inf")
-        quiet = idle > float(secs)
-        now[path] = quiet
-        if quiet == last.get(path, False):
-            continue
-        lines.append(
-            f"QUIET {path} has not grown for {secs}s"
-            if quiet
-            else f"LIVE {path} grows again"
-        )
+        pattern, _, secs = spec.rpartition("=")
+        for path in sorted(glob.glob(pattern)) or [pattern]:
+            markers = [m for m in opts.done if (Path(path).parent / m).exists()]
+            if markers:
+                now[path] = "done"
+                if last.get(path) != "done":
+                    lines.append(f"DONE {path}: its job wrote {markers[0]}")
+                continue
+            try:
+                idle = time.time() - os.stat(path).st_mtime
+            except OSError:
+                idle = float("inf")
+            quiet = idle > float(secs)
+            now[path] = quiet
+            if quiet == last.get(path, False):
+                continue
+            lines.append(
+                f"QUIET {path} has not grown for {secs}s"
+                if quiet
+                else f"LIVE {path} grows again"
+            )
     return lines, now
 
 
@@ -262,9 +273,15 @@ def main() -> int:
         "--quiet",
         action="append",
         default=[],
-        help="PATH=SECONDS: a file that must keep growing",
+        help="PATH=SECONDS: a file, or a glob of files, that must keep growing (repeatable)",
+    )
+    parser.add_argument(
+        "--done",
+        default="",
+        help="comma-separated names of marker files, such as done,fail: a --quiet log whose folder holds one has ended",
     )
     opts = parser.parse_args()
+    opts.done = [name for name in opts.done.split(",") if name]
     last: dict = {}
     while True:
         lines, last = check(opts, last)

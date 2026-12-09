@@ -21,13 +21,15 @@ A session hangs when it waits for something that will not come: a command that n
 4. **Commands that never end on their own run in the background:** dev servers, `tail -f`, `watch`, `--follow`. A server gets a deadline as long as the task (`timeout 4h`). To wait until it is up, use a bounded loop: `for i in $(seq 20); do curl -sfm 2 URL && break; sleep 1; done`.
 5. **The watchdog runs while you work.** Run `vibecheck.py watch`, with:
    - `--url` for each server the task depends on;
-   - `--quiet PATH=SECONDS` for a job's log that must keep growing;
+   - `--quiet PATH=SECONDS` for a job's log that must keep growing. PATH can be a glob, such as `runs/*/node0.log`, for jobs that write a new log for each run. With `--done done,fail`, the watchdog reports DONE once and stops watching a log when its job writes a file named `done` or `fail` next to it;
    - `--allow REGEX` for anything else that is meant to live long; MCP and language servers are allowed already.
 
-   If the agent can turn a background command's output into notifications (Claude Code's Monitor tool), run `watch` that way, and start it again when the monitor expires. Otherwise, run `vibecheck.py once` after each step that started something.
+   The watchdog sees only this machine's processes. For jobs on other machines (Slurm, Kubernetes), it can watch only their logs on shared storage: make each job write `done` or `fail` next to its log when it ends, and when a log goes quiet, ask the scheduler (`squeue`, `sacct`) whether the job still runs.
+
+   If the agent can turn a background command's output into notifications (Claude Code's Monitor tool), run `watch` that way: start it again each time the monitor expires, and stop it when what it watches has ended. Otherwise, run `vibecheck.py once` after each step that started something.
 6. **When it reports, act at once.**
-   - Stop what is stuck, with its whole tree: a child can ignore TERM, so end with KILL.
-   - Find which wait had no bound, and fix it where the wait is made: in the script or the shared helper, not in this one call.
+   - Stop what is stuck, with its whole tree: a child can ignore TERM, so end with KILL. Kill only what you can tie to something you started: check its session or process group first (`ps -o pid,sid,pgid,args -p PID`). Never kill by age or by a name pattern: they kill live processes that match, and miss children that renamed themselves.
+   - Find which wait had no bound, and fix it where the wait is made: in the script or the shared helper, not in this one call. A command that you add to a file that other scripts source or run, such as a job's settings file, also runs in them: find each one first.
    - Then run it again. Never retry the same command as is, and never just wait longer.
 7. **Silence is not progress.** When a background job prints nothing for a long time, check its log and its process.
 8. **Leave nothing behind.** Before you finish, stop every background process that you started and that the user did not ask to keep. Say which ones you kept, and why.
@@ -36,3 +38,5 @@ A session hangs when it waits for something that will not come: a command that n
 
 - Claude Code: the Monitor tool, with `python3 <path>/vibecheck.py watch --url http://127.0.0.1:8000/` and the longest `timeout_ms`, started again each time it expires. Each line it prints arrives as a notification, also while a background command runs.
 - Codex: `python3 <path>/vibecheck.py once` after each step. Exit 1 means it found something.
+- Jobs on a cluster, each writing `runs/<job>/node0.log` and, when it ends, `runs/<job>/done` or `runs/<job>/fail`: `python3 <path>/vibecheck.py watch --quiet 'runs/*/node0.log=600' --done done,fail`.
+- A sandbox that runs each command in its own process namespace hides the agent's process, and the script asks for `--root`. Pass `--root 1`: the script then cannot see the other commands' processes, so only `--url` and `--quiet` work.
