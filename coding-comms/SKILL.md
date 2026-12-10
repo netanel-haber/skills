@@ -24,6 +24,7 @@ Follow the user's instructions first, then the project's rules and recent style 
    - Say the usual behavior before what differs ("The server normally ...; here ..."). For each problem, name what the reader would see go wrong: wrong output, a crash, data in the wrong place, less throughput.
    - Delete every code name in your head: the text must still say what happens and why. Give at least one concrete case: a specific request, value or number.
    - Replace "correctly", "properly" and "simply" with what happens, or with a number.
+   - Search the draft for each pattern in "Claudisms" below, and rewrite every hit.
    - In "Tested" and "Not tested", name the kind of test (unit test, CI, manual run, benchmark), so that the two cannot contradict each other.
    - Use only the markup that the destination renders. Render the text with the destination's renderer, or with its code if you can run it, and read the output: tables, figures and nested lists. If you cannot, write plain text and tell the user.
    - In anything public, commits included, remove secrets, personal data, internal paths, hosts, ticket IDs and unreleased products. If unsure, treat it as public.
@@ -52,6 +53,22 @@ A review overview, a design doc, an explanation of a mechanism or a long answer.
 7. **Render and look** (`visual-comms`), then show the text with the results of steps 2 and 6.
 
 For a short text, the cold read is step 6, with a technical reader who does not know this area of the code, the summary and the questions that the text must answer.
+
+## Claudisms
+
+These patterns mark a text as written by a model. Each one is banned, also in chat replies and in notes. A title, a heading and a label in a UI may be a noun phrase (see "Words in a UI" in "Templates").
+
+- A noun phrase in place of a sentence, often with a describing phrase after the noun: "The fix, one line.", "Four examples, in order.", "Shared worker code, 18 lines: its own small fix.", "Each PR its own lane." Give each sentence a subject and a verb: "The fix changes one line."
+- A colon that announces instead of a verb: "The cause: a stale cache.", "Result: 2x faster.", "Here's the thing:". Write "A stale cache causes it." Use a colon only before a list, a quote or code.
+- A denial that no one asked for, to make a contrast: "This is not a rewrite; it is a fix.", "Not a bug, a feature.", "It's not X, it's Y." Say only what it is.
+- A dash (— or –) between clauses, and an arrow (→) in place of a verb. Use a period, a comma or a verb.
+- A group of three for rhythm: "fast, safe and simple". List the items that are facts, as many as there are.
+- A short sentence or fragment for effect: "That's it.", "Simple.", "It works.", "No magic."
+- A bold label at the start of a bullet, followed by a fragment: "**Speed:** 2x faster." Write the bullet as a sentence.
+- A question that the text then answers: "Why does this matter? Because ...".
+- A word that adds weight or tone instead of a fact: "genuinely", "honestly", "actually", "quietly", "crucially", "notably", "essentially", "truly", "real" and "key" as praise ("the real problem", "the key insight"), "load-bearing", "first-class", "sharp", "clean" and "elegant" as praise, "seamless", "robust", "powerful", "comprehensive", "leverage", "delve", "landscape", "journey", "testament", "the catch", "the trick", "under the hood", "out of the box".
+- Talk about the text or the talk: "To be clear", "In short", "Put simply", "In other words", "Let me", "Here's what", "It's worth noting", "Great question", "You're right", "Happy to".
+- A last line that repeats the point, or a second offer to do more.
 
 ## Templates
 
