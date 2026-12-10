@@ -11,7 +11,7 @@ Follow the user's instructions first, then the host project's look and rules, th
    - Write down the reader's questions in the order they ask them. The first answer goes at the top.
    - For each answer, list the facts with their units, conditions, versions, dates and sources. Mark each estimate and each piece of sample data.
    - Read the host in a browser: its CSS tokens, components and states. Reuse them. With no host, use one light theme and the system fonts.
-2. **Choose one form for each fact,** and show each fact once.
+2. **Choose one form for each fact,** and show each fact once. Show, don't tell (see "Show, don't tell" below).
    - One result: the number, its unit and its status, with its conditions next to it.
    - A few values to compare: a table. A trend or a tradeoff: a chart.
    - A flow or a layout: boxes in HTML or SVG where the destination shows them, to scale when the sizes are the point. Use a plain-text diagram only where nothing else renders. Label a figure with the same words and the same named instance as the text next to it ("block 1", "c0"). A label must not read as belonging to its row or column when it does not ("state 0" on the c0 row reads as layer 0's state). Caption each figure with what each box belongs to and what it holds.
@@ -32,9 +32,18 @@ Follow the user's instructions first, then the host project's look and rules, th
    - Open each state, from its URL where it has one: default, hover, focus, empty, error, loading and each data state.
    - Click every control, and read the result back from the page. Do one pass with the keyboard only.
    - The console has no errors or warnings, and no request fails.
+   - Read every string on the page. Delete each one that is not a label, a value, a state or the user's own content.
    - Contrast is at least 4.5:1 for text and 3:1 for lines and control borders.
    - Put the page next to the host at the same width. Fix each difference that the host does not explain.
 7. **Show** the screenshots and the address before you publish.
+
+## Show, don't tell
+
+- The page shows each fact as structure, position, size, color or a value. The words on it are labels, values and states.
+- Draw each relation: an order is a chain with arrows, a part is indented under its whole, "this fixes that" is a link between the two, the current item is highlighted in its list.
+- Delete every sentence that explains the page, says how to use it ("Pick a version to see what changed"), describes what the reader sees ("The diff shows this PR's own entries only"), gives a reason that the layout already shows, or sums up data that the page shows ("36 MRs go into 19 PRs, 7 form 3 stacks").
+- A tool page has no help text, captions, summary paragraphs, empty-state advice or tooltips that repeat a label. A state is a word or an icon ("1 version", a check mark), not a sentence.
+- Before you add a word, find the shape that shows it. Use a label only when no shape can.
 
 ## Look
 

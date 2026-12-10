@@ -56,7 +56,7 @@ For a short text, the cold read is step 6, with a technical reader who does not 
 
 ## Claudisms
 
-These patterns mark a text as written by a model. Each one is banned, also in chat replies and in notes. A title, a heading and a label in a UI may be a noun phrase (see "Words in a UI" in "Templates").
+These patterns mark a text as written by a model. Each one is banned, also in chat replies and in notes. A title, a heading and a label in a UI may be a noun phrase (see "Words in a UI" in "Templates"). In a UI, fix a hit by deleting it or by showing it (visual-comms, "Show, don't tell"), not by making it a sentence.
 
 - A noun phrase in place of a sentence, often with a describing phrase after the noun: "The fix, one line.", "Four examples, in order.", "Shared worker code, 18 lines: its own small fix.", "Each PR its own lane." Give each sentence a subject and a verb: "The fix changes one line."
 - A colon that announces instead of a verb: "The cause: a stale cache.", "Result: 2x faster.", "Here's the thing:". Write "A stale cache causes it." Use a colon only before a list, a quote or code.
@@ -84,7 +84,7 @@ Keep a PR or commit body to about 100 words: each bullet one sentence of at most
 
 - Answer to a question: the answer first, in the asker's words, at about the question's length. Do not repeat or deny what the asker already said. Asked what to change or what is left: only that list, a line each, and a one-line offer to show the evidence.
 - Status: first whether it is done, then what is left and when it will end.
-- Words in a UI (a label, a note, a tooltip, a reason): a noun phrase or a short fact ("not checked yet", "2 × 4 GPUs"), never a sentence about the page or how to use it.
+- Words in a UI (a label, a note, a tooltip, a reason): a noun phrase or a short fact ("not checked yet", "2 × 4 GPUs"), never a sentence about the page or how to use it. Show what you can instead (visual-comms, "Show, don't tell").
 - Review reply: per point, one to three sentences: what changed and where, or why not. Thank a person at most once.
 - Review comment: the problem, why, the fix, and whether it blocks.
 - Note for a reviewer next to a change: what it changes and the old behavior, then only what the reviewer must decide or check.
